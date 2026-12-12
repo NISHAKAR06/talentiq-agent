@@ -27,8 +27,8 @@ dev = [
 ]
 
 [project.scripts]
-talentiq = "talentiq.cli:main"
-talentiq-agent = "talentiq.cli:main"
+talentiq = "talentiq.cli.runner:main"
+talentiq-agent = "talentiq.cli.runner:main"
 
 [build-system]
 requires = ["hatchling"]

@@ -1,6 +1,5 @@
-"""FastAPI web server and single-page UI for TalentIQ Agent."""
+"""FastAPI web server and prototype demo UI for TalentIQ Agent."""
 
-from talentiq.web.app import app
+from talentiq.web.app import TalentIQWebServer, app
 
-__all__ = ["app"]
-
+__all__ = ["TalentIQWebServer", "app"]
