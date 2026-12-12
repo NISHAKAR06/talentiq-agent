@@ -5,7 +5,7 @@ from __future__ import annotations
 import operator
 from typing import Annotated, Any, Optional, TypedDict
 
-from talentiq.schemas import (
+from talentiq.core.schemas import (
     MarketBrief,
     MarketMetrics,
     PostingAnnotation,

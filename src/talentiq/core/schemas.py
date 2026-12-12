@@ -67,7 +67,9 @@ class SearchPlan(BaseModel):
         max_length=5,
         description="1 to 4 realistic job title search variants to query.",
     )
-    location: str = Field(description="Location string to pass to Adzuna 'where' parameter (empty string for country-wide).")
+    location: str = Field(
+        description="Location string to pass to Adzuna 'where' parameter (empty string for country-wide)."
+    )
     country_code: str = Field(description="Two-letter lowercase Adzuna country code.")
     currency: Optional[str] = Field(
         default=None,
@@ -163,7 +165,9 @@ class Recommendation(BaseModel):
     """Actionable hiring recommendations a Customer Success Manager can hand to a client."""
 
     suggested_job_title: str
-    salary_band: str = Field(description="Recommended target pay band in the brief currency & annual period, or explicit caveat if pay data is insufficient.")
+    salary_band: str = Field(
+        description="Recommended target pay band in the brief currency & annual period, or explicit caveat if pay data is insufficient."
+    )
     top_skills_to_lead: list[str] = Field(min_length=0, max_length=10)
     ad_positioning_note: str = Field(description="Short practical note on how to position the job ad.")
 
