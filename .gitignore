@@ -1,0 +1,30 @@
+# Python & virtualenvs
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Environment & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+
+# Local SQLite / Store persistence databases
+*.db
+*.sqlite
+*.sqlite3
+data/
+
+# Assessment document (per rules: do NOT commit assessment PDF)
+*.pdf
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.notebook/
+
