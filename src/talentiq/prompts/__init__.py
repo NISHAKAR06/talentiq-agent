@@ -1,0 +1,20 @@
+"""Prompt templates for TalentIQ nodes."""
+
+from talentiq.prompts.templates import (
+    ANALYSE_BATCH_SYSTEM,
+    ASSESS_REQUEST_SYSTEM,
+    BROADEN_SEARCH_SYSTEM,
+    FETCH_TOOL_SYSTEM,
+    PLAN_SEARCH_SYSTEM,
+    WRITE_BRIEF_SYSTEM,
+)
+
+__all__ = [
+    "ANALYSE_BATCH_SYSTEM",
+    "ASSESS_REQUEST_SYSTEM",
+    "BROADEN_SEARCH_SYSTEM",
+    "FETCH_TOOL_SYSTEM",
+    "PLAN_SEARCH_SYSTEM",
+    "WRITE_BRIEF_SYSTEM",
+]
+
