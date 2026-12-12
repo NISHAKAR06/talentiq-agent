@@ -1,0 +1,188 @@
+{
+  "role": "Data Analyst",
+  "location": "Bangalore",
+  "country_code": "in",
+  "currency": "INR",
+  "generated_at": "2026-12-12 06:34 UTC",
+  "summary": "The Data Analyst market in Bangalore shows robust demand with 62 relevant postings and 502 total API-reported openings. Compensation data reflects a median annual pay of INR 1,100,000, though employer competition is led by firms like Eurofins GSC IT DC.",
+  "metrics": {
+    "total_api_reported_openings": 502,
+    "raw_postings_fetched": 110,
+    "deduped_postings_count": 101,
+    "relevant_postings_count": 62,
+    "recency": {
+      "last_7_days": 19,
+      "days_8_to_30": 43,
+      "older_than_30_days": 0,
+      "unknown_date": 0
+    },
+    "top_employers": [
+      {
+        "company": "Eurofins GSC IT DC",
+        "posting_count": 7
+      },
+      {
+        "company": "Kroger Capability Center",
+        "posting_count": 3
+      },
+      {
+        "company": "Smiths Detection",
+        "posting_count": 2
+      },
+      {
+        "company": "Euromonitor",
+        "posting_count": 2
+      },
+      {
+        "company": "HyrHub",
+        "posting_count": 2
+      },
+      {
+        "company": "Labcorp",
+        "posting_count": 2
+      },
+      {
+        "company": "NetApp",
+        "posting_count": 2
+      },
+      {
+        "company": "India’s first online school",
+        "posting_count": 1
+      }
+    ],
+    "salary": {
+      "currency": "INR",
+      "period": "annual",
+      "disclosed_count": 7,
+      "total_relevant_count": 62,
+      "disclosure_rate_pct": 11.3,
+      "min_pay": 350000.0,
+      "p25_pay": 850000.0,
+      "median_pay": 1100000.0,
+      "p75_pay": 1525000.0,
+      "max_pay": 1950000.0,
+      "predicted_excluded_count": 0
+    },
+    "top_skills": [
+      {
+        "skill": "SQL",
+        "posting_count": 4,
+        "share_pct": 6.5
+      },
+      {
+        "skill": "Business Intelligence",
+        "posting_count": 4,
+        "share_pct": 6.5
+      },
+      {
+        "skill": "Power BI",
+        "posting_count": 3,
+        "share_pct": 4.8
+      },
+      {
+        "skill": "Artificial Intelligence",
+        "posting_count": 3,
+        "share_pct": 4.8
+      },
+      {
+        "skill": "Power Query",
+        "posting_count": 2,
+        "share_pct": 3.2
+      },
+      {
+        "skill": "Python",
+        "posting_count": 2,
+        "share_pct": 3.2
+      },
+      {
+        "skill": "DAX",
+        "posting_count": 1,
+        "share_pct": 1.6
+      },
+      {
+        "skill": "UPI",
+        "posting_count": 1,
+        "share_pct": 1.6
+      },
+      {
+        "skill": "Databricks",
+        "posting_count": 1,
+        "share_pct": 1.6
+      },
+      {
+        "skill": "SAP",
+        "posting_count": 1,
+        "share_pct": 1.6
+      },
+      {
+        "skill": "Power Platform",
+        "posting_count": 1,
+        "share_pct": 1.6
+      },
+      {
+        "skill": "Tableau",
+        "posting_count": 1,
+        "share_pct": 1.6
+      }
+    ]
+  },
+  "insights": [
+    {
+      "category": "demand",
+      "finding": "There is strong overall market demand with 62 relevant postings out of 101 deduped postings fetched in Bangalore.",
+      "confidence": "High",
+      "supporting_postings": 62,
+      "caveat": null
+    },
+    {
+      "category": "compensation",
+      "finding": "Disclosed salaries show a median pay of INR 1,100,000 with a 25th percentile of INR 850,000 and a 75th percentile of INR 1,525,000.",
+      "confidence": "Medium",
+      "supporting_postings": 7,
+      "caveat": "Based on a disclosure count of 7, which falls in the Medium confidence threshold range."
+    },
+    {
+      "category": "competition",
+      "finding": "Eurofins GSC IT DC leads employer hiring volume with 7 postings, followed by Kroger Capability Center with 3 postings.",
+      "confidence": "High",
+      "supporting_postings": 62,
+      "caveat": null
+    },
+    {
+      "category": "skills",
+      "finding": "SQL and Business Intelligence are the top requested skills, each appearing in 4 postings (6.5 percent share).",
+      "confidence": "High",
+      "supporting_postings": 62,
+      "caveat": null
+    }
+  ],
+  "recommendations": {
+    "suggested_job_title": "Data Analyst",
+    "salary_band": "INR 850,000 to INR 1,525,000 annual",
+    "top_skills_to_lead": [
+      "SQL",
+      "Business Intelligence",
+      "Power BI",
+      "Artificial Intelligence",
+      "Python"
+    ],
+    "ad_positioning_note": "Highlight core analytical competencies such as SQL and Business Intelligence alongside a competitive salary target aligned with the median pay of INR 1,100,000."
+  },
+  "hiring_outlook": {
+    "label": "Competitive",
+    "reason": "High demand volume of 62 relevant postings combined with active hiring by top employers makes candidate acquisition competitive."
+  },
+  "run_notes": {
+    "questions_asked": [],
+    "answers_given": {},
+    "postings_fetched_raw": 110,
+    "postings_deduped": 101,
+    "postings_analysed": 62,
+    "search_retries": 0,
+    "broadening_applied": [],
+    "assumptions": [
+      "Filtered out 39 off-target posting(s) during LLM relevance screening."
+    ],
+    "api_errors": []
+  }
+}

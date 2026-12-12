@@ -1,0 +1,200 @@
+{
+  "role": "Backend Engineer",
+  "location": "Austin, TX",
+  "country_code": "us",
+  "currency": "USD",
+  "generated_at": "2026-12-12 06:35 UTC",
+  "summary": "The talent market for Backend Engineers in Austin, TX shows solid demand with 93 relevant postings out of 167 deduped listings. Compensation is robust with a median pay of USD 167,500, though employer competition is active, led by companies like Elastic and Charles Schwab.",
+  "metrics": {
+    "total_api_reported_openings": 1048,
+    "raw_postings_fetched": 178,
+    "deduped_postings_count": 167,
+    "relevant_postings_count": 93,
+    "recency": {
+      "last_7_days": 45,
+      "days_8_to_30": 47,
+      "older_than_30_days": 1,
+      "unknown_date": 0
+    },
+    "top_employers": [
+      {
+        "company": "Elastic",
+        "posting_count": 13
+      },
+      {
+        "company": "Charles Schwab",
+        "posting_count": 4
+      },
+      {
+        "company": "Emerson",
+        "posting_count": 4
+      },
+      {
+        "company": "Coinbase",
+        "posting_count": 3
+      },
+      {
+        "company": "Oracle Corporation",
+        "posting_count": 3
+      },
+      {
+        "company": "Procore",
+        "posting_count": 3
+      },
+      {
+        "company": "Grafana Labs",
+        "posting_count": 2
+      },
+      {
+        "company": "CrowdStrike",
+        "posting_count": 2
+      }
+    ],
+    "salary": {
+      "currency": "USD",
+      "period": "annual",
+      "disclosed_count": 19,
+      "total_relevant_count": 93,
+      "disclosure_rate_pct": 20.4,
+      "min_pay": 103000.0,
+      "p25_pay": 124250.0,
+      "median_pay": 167500.0,
+      "p75_pay": 198975.0,
+      "max_pay": 520000.0,
+      "predicted_excluded_count": 74
+    },
+    "top_skills": [
+      {
+        "skill": "Python",
+        "posting_count": 15,
+        "share_pct": 16.1
+      },
+      {
+        "skill": "Java",
+        "posting_count": 9,
+        "share_pct": 9.7
+      },
+      {
+        "skill": "React",
+        "posting_count": 5,
+        "share_pct": 5.4
+      },
+      {
+        "skill": "Kubernetes",
+        "posting_count": 5,
+        "share_pct": 5.4
+      },
+      {
+        "skill": "FastAPI",
+        "posting_count": 3,
+        "share_pct": 3.2
+      },
+      {
+        "skill": "AWS",
+        "posting_count": 3,
+        "share_pct": 3.2
+      },
+      {
+        "skill": "GCP",
+        "posting_count": 3,
+        "share_pct": 3.2
+      },
+      {
+        "skill": "Rust",
+        "posting_count": 3,
+        "share_pct": 3.2
+      },
+      {
+        "skill": "TypeScript",
+        "posting_count": 3,
+        "share_pct": 3.2
+      },
+      {
+        "skill": "C++",
+        "posting_count": 3,
+        "share_pct": 3.2
+      },
+      {
+        "skill": "SQL",
+        "posting_count": 2,
+        "share_pct": 2.2
+      },
+      {
+        "skill": "Go",
+        "posting_count": 2,
+        "share_pct": 2.2
+      }
+    ]
+  },
+  "insights": [
+    {
+      "category": "demand",
+      "finding": "There is healthy demand for Backend Engineers in Austin, TX with 93 relevant postings identified.",
+      "confidence": "High",
+      "supporting_postings": 93,
+      "caveat": null
+    },
+    {
+      "category": "compensation",
+      "finding": "Based on 19 disclosed salaries, the median annual pay is USD 167,500 with an IQR 25th-75th percentile range of USD 124,250 to USD 198,975.",
+      "confidence": "High",
+      "supporting_postings": 19,
+      "caveat": null
+    },
+    {
+      "category": "skills",
+      "finding": "Python is the leading required skill appearing in 16.1 percent of relevant postings (15 postings), followed by Java at 9.7 percent (9 postings).",
+      "confidence": "High",
+      "supporting_postings": 93,
+      "caveat": null
+    },
+    {
+      "category": "competition",
+      "finding": "Top active employers include Elastic with 13 postings and Charles Schwab with 4 postings.",
+      "confidence": "High",
+      "supporting_postings": 93,
+      "caveat": null
+    }
+  ],
+  "recommendations": {
+    "suggested_job_title": "Backend Software Engineer (Python / Go)",
+    "salary_band": "USD 124,250 - USD 198,975 annual",
+    "top_skills_to_lead": [
+      "Python",
+      "Java",
+      "Kubernetes",
+      "React",
+      "FastAPI",
+      "AWS",
+      "GCP",
+      "Rust",
+      "TypeScript",
+      "Go"
+    ],
+    "ad_positioning_note": "Highlight competitive pay structured around the median of USD 167,500 and emphasize core backend technologies like Python and Kubernetes to capture active candidate interest."
+  },
+  "hiring_outlook": {
+    "label": "Competitive",
+    "reason": "Strong posting volume of 93 relevant openings combined with active hiring by major employers like Elastic creates a competitive market for talent."
+  },
+  "run_notes": {
+    "questions_asked": [
+      "What specific type of engineering role are you hiring for (e.g., Software, Mechanical, Civil)?",
+      "Which specific city or metro area in Texas should we target for the search?"
+    ],
+    "answers_given": {
+      "What specific type of engineering role are you hiring for (e.g., Software, Mechanical, Civil)?": "Backend Software Engineer (Python / Go)",
+      "Which specific city or metro area in Texas should we target for the search?": "Austin, TX (hybrid or on-site)"
+    },
+    "postings_fetched_raw": 178,
+    "postings_deduped": 167,
+    "postings_analysed": 93,
+    "search_retries": 0,
+    "broadening_applied": [],
+    "assumptions": [
+      "Filtered out 74 off-target posting(s) during LLM relevance screening.",
+      "Excluded 74 posting(s) with Adzuna-predicted salaries from disclosed pay stats."
+    ],
+    "api_errors": []
+  }
+}
