@@ -1,4 +1,4 @@
-"""Unit tests for Adzuna API resilience (429, timeouts), >200 merge, and vague HITL answers."""
+"""Unit tests for AdzunaClient resilience (429, timeouts), >200 merge, and vague HITL answers."""
 
 from __future__ import annotations
 
@@ -9,11 +9,11 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
 
-from talentiq.analysis.aggregator import compute_market_metrics
-from talentiq.graph.nodes import clarify_with_user
-from talentiq.schemas import PostingAnnotation, RawPosting
-from talentiq.state import TalentIQState
-from talentiq.tools.adzuna import fetch_adzuna_postings
+from talentiq.core.schemas import PostingAnnotation, RawPosting
+from talentiq.core.state import TalentIQState
+from talentiq.graph.nodes import ClarifyWithUserNode
+from talentiq.services.adzuna_client import AdzunaClient
+from talentiq.services.market_aggregator import MarketAggregator
 
 
 def test_adzuna_retries_on_429_and_succeeds():
@@ -43,8 +43,8 @@ def test_adzuna_retries_on_429_and_succeeds():
     client_inst.__enter__.return_value = client_inst
     client_inst.get.side_effect = [resp_429, resp_200]
 
-    with patch("talentiq.tools.adzuna.httpx.Client", return_value=client_inst):
-        res = fetch_adzuna_postings("Data Analyst", "Austin", country="us")
+    with patch("talentiq.services.adzuna_client.httpx.Client", return_value=client_inst):
+        res = AdzunaClient().fetch_postings("Data Analyst", "Austin", country="us")
 
     assert res["status"] == "ok"
     assert res["total_available"] == 1
@@ -57,8 +57,8 @@ def test_adzuna_timeout_returns_graceful_error():
     client_inst.__enter__.return_value = client_inst
     client_inst.get.side_effect = httpx.TimeoutException("Read timed out")
 
-    with patch("talentiq.tools.adzuna.httpx.Client", return_value=client_inst):
-        res = fetch_adzuna_postings("Data Analyst", "Austin", country="us")
+    with patch("talentiq.services.adzuna_client.httpx.Client", return_value=client_inst):
+        res = AdzunaClient().fetch_postings("Data Analyst", "Austin", country="us")
 
     assert res["status"] == "error"
     assert "Read timed out" in res["error"]
@@ -66,7 +66,7 @@ def test_adzuna_timeout_returns_graceful_error():
 
 
 def test_unsupported_country_code_graceful():
-    res = fetch_adzuna_postings("Data Analyst", "Tokyo", country="jp")
+    res = AdzunaClient().fetch_postings("Data Analyst", "Tokyo", country="jp")
     assert res["status"] == "error"
     assert "Unsupported Adzuna country code" in res["error"]
     assert res["postings"] == []
@@ -95,7 +95,7 @@ def test_merge_over_200_postings_exact_counts():
         )
         for i in range(215)
     ]
-    metrics, _ = compute_market_metrics(
+    metrics, _ = MarketAggregator().compute_metrics(
         raw_postings=postings,
         annotations=annotations,
         raw_postings_count=220,
@@ -113,7 +113,7 @@ def test_merge_over_200_postings_exact_counts():
 
 def test_vague_clarifying_answer_records_assumption():
     builder = StateGraph(TalentIQState)
-    builder.add_node("clarify_with_user", clarify_with_user)
+    builder.add_node("clarify_with_user", ClarifyWithUserNode())
     builder.add_edge(START, "clarify_with_user")
     builder.add_edge("clarify_with_user", END)
     g = builder.compile(checkpointer=MemorySaver())
@@ -132,4 +132,3 @@ def test_vague_clarifying_answer_records_assumption():
     assert "__interrupt__" in paused
     resumed = g.invoke(Command(resume=["anything", "not sure"]), config=cfg)
     assert any("vague" in a.lower() for a in resumed["assumptions"])
-

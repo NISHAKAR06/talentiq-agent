@@ -1,4 +1,4 @@
-"""Unit tests for LangGraph routing, >200 Send() batching, and persistent Store."""
+"""Unit tests for GraphRouter, >200 Send() batching, and PersistentPreferencesStore."""
 
 from __future__ import annotations
 
@@ -6,14 +6,9 @@ from pathlib import Path
 
 from langgraph.types import Send
 
-from talentiq.graph.edges import (
-    dispatch_batches,
-    route_after_assess,
-    route_after_fetch,
-    route_after_plan,
-)
-from talentiq.schemas import RawPosting, SearchPlan
-from talentiq.store import PersistentPreferencesStore
+from talentiq.core.schemas import RawPosting, SearchPlan
+from talentiq.core.store import PersistentPreferencesStore
+from talentiq.graph.router import GraphRouter
 
 
 def _dummy_postings(n: int) -> list[RawPosting]:
@@ -30,11 +25,12 @@ def _dummy_postings(n: int) -> list[RawPosting]:
 
 
 def test_conditional_edges():
-    assert route_after_assess({"is_clear": False}) == "clarify_with_user"
-    assert route_after_assess({"is_clear": True}) == "plan_search"
+    router = GraphRouter()
+    assert router.route_after_assess({"is_clear": False}) == "clarify_with_user"
+    assert router.route_after_assess({"is_clear": True}) == "plan_search"
 
-    assert route_after_plan({"require_plan_approval": True}) == "approve_plan"
-    assert route_after_plan({"require_plan_approval": False}) == "fetch_postings"
+    assert router.route_after_plan({"require_plan_approval": True}) == "approve_plan"
+    assert router.route_after_plan({"require_plan_approval": False}) == "fetch_postings"
 
     plan = SearchPlan(
         title_variants=["Data Analyst"],
@@ -44,17 +40,15 @@ def test_conditional_edges():
         target_postings=60,
         rationale="test",
     )
-    # Too few postings and retries remaining -> broaden_search (max 2 retries)
-    assert route_after_fetch({"raw_postings": _dummy_postings(5), "retry_count": 0, "search_plan": plan}) == "broaden_search"
-    assert route_after_fetch({"raw_postings": _dummy_postings(5), "retry_count": 1, "search_plan": plan}) == "broaden_search"
-    # Retries exhausted -> prepare_analysis even with few postings
-    assert route_after_fetch({"raw_postings": _dummy_postings(5), "retry_count": 2, "search_plan": plan}) == "prepare_analysis"
-    # Enough postings -> prepare_analysis immediately
-    assert route_after_fetch({"raw_postings": _dummy_postings(20), "retry_count": 0, "search_plan": plan}) == "prepare_analysis"
+    assert router.route_after_fetch({"raw_postings": _dummy_postings(5), "retry_count": 0, "search_plan": plan}) == "broaden_search"
+    assert router.route_after_fetch({"raw_postings": _dummy_postings(5), "retry_count": 1, "search_plan": plan}) == "broaden_search"
+    assert router.route_after_fetch({"raw_postings": _dummy_postings(5), "retry_count": 2, "search_plan": plan}) == "prepare_analysis"
+    assert router.route_after_fetch({"raw_postings": _dummy_postings(20), "retry_count": 0, "search_plan": plan}) == "prepare_analysis"
 
 
 def test_send_batch_dispatch_over_200_postings():
-    sends = dispatch_batches(
+    router = GraphRouter()
+    sends = router.dispatch_batches(
         {
             "role": "Software Engineer",
             "location": "Austin, TX",
@@ -62,13 +56,14 @@ def test_send_batch_dispatch_over_200_postings():
         }
     )
     assert isinstance(sends, list)
-    assert len(sends) == 6  # 40*5 + 15 = 215
+    assert len(sends) == 6
     assert all(isinstance(s, Send) and s.node == "analyse_batch" for s in sends)
     assert sum(len(s.arg["postings"]) for s in sends) == 215
 
 
 def test_send_batch_dispatch_zero_postings():
-    res = dispatch_batches({"role": "Niche", "location": "Nowhere", "raw_postings": []})
+    router = GraphRouter()
+    res = router.dispatch_batches({"role": "Niche", "location": "Nowhere", "raw_postings": []})
     assert res == "merge_and_compute"
 
 
@@ -82,4 +77,3 @@ def test_persistent_store_roundtrip(tmp_path: Path):
     assert loaded is not None
     assert loaded.value["preferred_currency"] == "INR"
     assert loaded.value["default_work_mode"] == "hybrid"
-

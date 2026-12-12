@@ -1,11 +1,11 @@
-"""Unit tests for deduplication, messy salary normalization, and once-per-posting skill aggregation."""
+"""Unit tests for PostingDeduplicator, SalaryAnalyzer, and MarketAggregator."""
 
 from __future__ import annotations
 
-from talentiq.analysis.aggregator import compute_market_metrics
-from talentiq.analysis.dedupe import deduplicate_postings
-from talentiq.analysis.salary import summarize_salaries
-from talentiq.schemas import PostingAnnotation, RawPosting
+from talentiq.core.schemas import PostingAnnotation, RawPosting
+from talentiq.services.deduper import PostingDeduplicator
+from talentiq.services.market_aggregator import MarketAggregator
+from talentiq.services.salary_analyzer import SalaryAnalyzer
 
 
 def _posting(
@@ -42,7 +42,7 @@ def test_deduplicate_by_id_url_and_fingerprint():
         _posting("3", "Data Analyst!", "Acme", "Bangalore", url="https://www.adzuna.com/land/ad/3"),
         _posting("4", "Senior Data Analyst", "Beta", "Bangalore", url="https://www.adzuna.com/land/ad/4"),
     ]
-    deduped, removed = deduplicate_postings(items)
+    deduped, removed = PostingDeduplicator().deduplicate(items)
     assert len(deduped) == 2
     assert removed == 3
     assert [p.id for p in deduped] == ["1", "4"]
@@ -50,13 +50,13 @@ def test_deduplicate_by_id_url_and_fingerprint():
 
 def test_messy_salary_normalization_and_zero_bounds():
     postings = [
-        _posting("1", salary_min=50, salary_max=60, currency="USD"),  # hourly -> 55 * 2080 = 114,400
-        _posting("2", salary_min=8000, salary_max=10000, currency="USD"),  # monthly -> 9000 * 12 = 108,000
-        _posting("3", salary_min=0, salary_max=120000, currency="USD"),  # zero lower bound ignored -> 120,000
-        _posting("4", salary_min=100000, salary_max=140000, currency="USD", predicted=True),  # predicted excluded
-        _posting("5", salary_min=None, salary_max=None, currency="USD"),  # undisclosed
+        _posting("1", salary_min=50, salary_max=60, currency="USD"),
+        _posting("2", salary_min=8000, salary_max=10000, currency="USD"),
+        _posting("3", salary_min=0, salary_max=120000, currency="USD"),
+        _posting("4", salary_min=100000, salary_max=140000, currency="USD", predicted=True),
+        _posting("5", salary_min=None, salary_max=None, currency="USD"),
     ]
-    summary, assumptions = summarize_salaries(postings, target_currency="USD")
+    summary, assumptions = SalaryAnalyzer().summarize(postings, target_currency="USD")
     assert summary.disclosed_count == 3
     assert summary.total_relevant_count == 5
     assert summary.disclosure_rate_pct == 60.0
@@ -70,7 +70,7 @@ def test_messy_salary_normalization_and_zero_bounds():
 
 def test_no_disclosed_salaries_graceful():
     postings = [_posting("1", salary_min=None, salary_max=None, currency="USD")]
-    summary, _ = summarize_salaries(postings, target_currency="USD")
+    summary, _ = SalaryAnalyzer().summarize(postings, target_currency="USD")
     assert summary.disclosed_count == 0
     assert summary.median_pay is None
     assert summary.disclosure_rate_pct == 0.0
@@ -102,7 +102,7 @@ def test_skills_counted_once_per_posting_and_merged():
             skills=["AutoCAD"],
         ),
     ]
-    metrics, _ = compute_market_metrics(
+    metrics, _ = MarketAggregator().compute_metrics(
         raw_postings=postings,
         annotations=annotations,
         raw_postings_count=3,
@@ -114,4 +114,3 @@ def test_skills_counted_once_per_posting_and_merged():
     assert skill_map["PostgreSQL"] == 2
     assert skill_map["Python"] == 1
     assert "AutoCAD" not in skill_map
-

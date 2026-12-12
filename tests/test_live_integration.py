@@ -6,8 +6,8 @@ from fastapi.testclient import TestClient
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.types import Command
 
-from talentiq.graph.builder import build_talentiq_graph
-from talentiq.store import PersistentPreferencesStore
+from talentiq.core.store import PersistentPreferencesStore
+from talentiq.graph.workflow import build_talentiq_graph
 from talentiq.web.app import app
 
 
@@ -51,7 +51,6 @@ def test_live_clear_request_skips_pause(tmp_path):
     assert brief.currency == "INR"
     assert len(brief.insights) >= 3
     assert brief.hiring_outlook.label in {"Favourable", "Competitive", "Hard to fill"}
-    # Verify LangGraph Store saved preference
     saved = store.get(("preferences", "pytest-clear"), "defaults")
     assert saved is not None
     assert saved.value["preferred_currency"] == "INR"
@@ -118,7 +117,6 @@ def test_live_niche_role_triggers_broadening_max_two_retries(tmp_path):
         config=config,
     )
 
-    # Should not crash even if niche role yields 0 or very few postings
     assert "__interrupt__" not in result
     brief = result["market_brief"]
     assert brief is not None
@@ -128,5 +126,3 @@ def test_live_niche_role_triggers_broadening_max_two_retries(tmp_path):
         assert len(brief.run_notes.broadening_applied) == 2
     if brief.metrics.relevant_postings_count < 10:
         assert any(i.confidence == "Low" for i in brief.insights)
-
-
