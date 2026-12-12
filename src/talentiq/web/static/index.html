@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TalentIQ — Talent Market Briefs</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233730a3'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='sans-serif' font-size='14' font-weight='700' fill='%23fff'%3ETQ%3C/text%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-muted: #f9fafb;
+      --border: #e2e6ee;
+      --border-strong: #cbd2df;
+      --ink: #111827;
+      --ink-secondary: #4b5563;
+      --ink-muted: #6b7280;
+      --brand: #3730a3;
+      --brand-hover: #312e81;
+      --brand-soft: #eef2ff;
+      --green-bg: #ecfdf5;
+      --green-ink: #065f46;
+      --green-border: #a7f3d0;
+      --amber-bg: #fffbeb;
+      --amber-ink: #92400e;
+      --amber-border: #fde68a;
+      --red-bg: #fef2f2;
+      --red-ink: #991b1b;
+      --red-border: #fecaca;
+      --radius: 10px;
+      --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.04);
+      --shadow-md: 0 4px 12px rgba(17, 24, 39, 0.05);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--ink);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0.9rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 0.65rem;
+    }
+
+    .brand-name {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .brand-tag {
+      font-size: 0.85rem;
+      color: var(--ink-muted);
+    }
+
+    .meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .meta-chip {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.28rem 0.6rem;
+    }
+
+    .page {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 4rem;
+      display: grid;
+      gap: 1.25rem;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.4rem 1.5rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .section-title {
+      margin: 0 0 0.25rem;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .section-sub {
+      margin: 0 0 1.15rem;
+      font-size: 0.88rem;
+      color: var(--ink-muted);
+    }
+
+    /* Calm inline workflow bar */
+    .progress-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      align-items: center;
+      padding: 0.75rem 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 0.82rem;
+    }
+
+    .progress-step {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 6px;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .progress-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #d1d5db;
+    }
+
+    .progress-step[data-state="active"] {
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-weight: 600;
+    }
+    .progress-step[data-state="active"] .progress-dot { background: var(--brand); }
+
+    .progress-step[data-state="paused"] {
+      background: var(--amber-bg);
+      color: var(--amber-ink);
+      font-weight: 600;
+    }
+    .progress-step[data-state="paused"] .progress-dot { background: #d97706; }
+
+    .progress-step[data-state="done"] {
+      color: var(--green-ink);
+    }
+    .progress-step[data-state="done"] .progress-dot { background: #10b981; }
+
+    .progress-step[data-state="skipped"] {
+      opacity: 0.55;
+      text-decoration: line-through;
+    }
+
+    .progress-sep {
+      color: #d1d5db;
+      user-select: none;
+    }
+
+    /* Form controls */
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      margin-block-end: 1rem;
+    }
+
+    .row-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 0.9rem;
+    }
+
+    label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .hint {
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      font: inherit;
+      font-size: max(1rem, 1em);
+      min-height: 44px;
+      padding: 0.55rem 0.75rem;
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input:focus-visible,
+    select:focus-visible,
+    button:focus-visible,
+    [tabindex="-1"]:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    :is(input, select):user-invalid {
+      border-color: #dc2626;
+      background: #fef2f2;
+    }
+
+    .error-msg {
+      display: none;
+      color: var(--red-ink);
+      font-size: 0.82rem;
+    }
+
+    :is(input, select):user-invalid + .error-msg {
+      display: block;
+    }
+
+    .examples-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      margin-bottom: 1rem;
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+    }
+
+    button.link-chip {
+      font: inherit;
+      font-size: 0.8rem;
+      min-height: 30px;
+      padding: 0.2rem 0.6rem;
+      border-radius: 6px;
+      background: var(--surface-muted);
+      color: var(--ink-secondary);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    button.link-chip:hover {
+      background: #eef2f6;
+      color: var(--ink);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin-block-end: 1.15rem;
+    }
+
+    .checkbox-row input[type="checkbox"] {
+      width: 1.05rem;
+      height: 1.05rem;
+      accent-color: var(--brand);
+      cursor: pointer;
+    }
+
+    .checkbox-row label {
+      font-weight: 500;
+      color: var(--ink-secondary);
+      cursor: pointer;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      align-items: center;
+    }
+
+    button.btn-primary,
+    button.btn-secondary {
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      min-height: 44px;
+      padding: 0.55rem 1.1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+
+    button.btn-primary {
+      background: var(--brand);
+      color: #ffffff;
+    }
+
+    button.btn-primary:hover:not(:disabled) {
+      background: var(--brand-hover);
+    }
+
+    button.btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+
+    button.btn-secondary:hover:not(:disabled) {
+      background: var(--surface-muted);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    /* Status, Error & HITL Pause */
+    .alert-error {
+      background: var(--red-bg);
+      border: 1px solid var(--red-border);
+      color: var(--red-ink);
+      border-radius: var(--radius);
+      padding: 0.9rem 1.1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      font-size: 0.9rem;
+    }
+
+    .status-strip {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      padding: 0.9rem 1.15rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 0.9rem;
+      color: var(--ink-secondary);
+    }
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid #e5e7eb;
+      border-top-color: var(--brand);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      flex: none;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .pause-panel {
+      background: var(--surface);
+      border: 1px solid var(--amber-border);
+      border-left: 4px solid #d97706;
+      border-radius: var(--radius);
+      padding: 1.4rem 1.5rem;
+      box-shadow: var(--shadow-md);
+    }
+
+    /* Executive Brief Report */
+    .brief-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brief-title {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brief-meta {
+      margin: 0.2rem 0 0;
+      font-size: 0.84rem;
+      color: var(--ink-muted);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.22rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .badge-high, .outlook-favourable {
+      background: var(--green-bg);
+      color: var(--green-ink);
+      border-color: var(--green-border);
+    }
+
+    .badge-medium, .outlook-competitive {
+      background: var(--amber-bg);
+      color: var(--amber-ink);
+      border-color: var(--amber-border);
+    }
+
+    .badge-low, .outlook-hard {
+      background: var(--red-bg);
+      color: var(--red-ink);
+      border-color: var(--red-border);
+    }
+
+    .summary-prose {
+      margin: 1rem 0 0.4rem;
+      max-width: 72ch;
+      color: var(--ink);
+      font-size: 0.98rem;
+    }
+
+    .outlook-line {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--ink-secondary);
+    }
+
+    /* Accessible Tabs */
+    .tablist {
+      display: flex;
+      gap: 0.25rem;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--border);
+      margin: 1.15rem 0 1rem;
+    }
+
+    [role="tab"] {
+      position: relative;
+      flex: none;
+      font: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      min-height: 40px;
+      padding: 0.45rem 0.9rem;
+      background: transparent;
+      border: 0;
+      color: var(--ink-muted);
+      cursor: pointer;
+    }
+
+    [role="tab"]:hover {
+      color: var(--ink);
+    }
+
+    [role="tab"][aria-selected="true"] {
+      color: var(--brand);
+    }
+
+    [role="tab"][aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 2px solid var(--brand);
+    }
+
+    .panel-inner {
+      padding-top: 0.25rem;
+    }
+
+    /* Metrics Strip */
+    .metric-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-muted);
+      overflow: hidden;
+      margin-bottom: 1.25rem;
+    }
+
+    .metric-cell {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+    }
+
+    .metric-val {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-top: 0.2rem;
+      color: var(--ink);
+    }
+
+    .range-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.95rem 1rem;
+      margin-bottom: 1.25rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .range-track {
+      position: relative;
+      height: 8px;
+      border-radius: 999px;
+      background: #e5e7eb;
+      margin: 0.8rem 0 0.55rem;
+    }
+
+    .range-iqr {
+      position: absolute;
+      top: 0;
+      height: 100%;
+      border-radius: 999px;
+      background: var(--brand);
+    }
+
+    .range-median {
+      position: absolute;
+      top: -4px;
+      width: 3px;
+      height: 16px;
+      border-radius: 2px;
+      background: var(--ink);
+      transform: translateX(-50%);
+    }
+
+    .range-labels {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: 0.82rem;
+      color: var(--ink-secondary);
+    }
+
+    .subhead {
+      margin: 1.25rem 0 0.65rem;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .insight-row {
+      padding: 0.85rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 0.6rem;
+      background: var(--surface);
+    }
+
+    .insight-head {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      margin-bottom: 0.3rem;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .skill-list {
+      display: grid;
+      gap: 0.5rem;
+    }
+
+    .skill-row {
+      display: grid;
+      grid-template-columns: 130px 1fr 76px;
+      align-items: center;
+      gap: 0.65rem;
+      font-size: 0.86rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bar-track {
+      height: 7px;
+      border-radius: 999px;
+      background: #eceff4;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--brand);
+    }
+
+    .employer-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .employer-list li {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.5rem 0.85rem;
+      font-size: 0.86rem;
+      border-bottom: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .employer-list li:last-child {
+      border-bottom: 0;
+    }
+
+    .rec-box {
+      background: var(--brand-soft);
+      border: 1px solid #c7d2fe;
+      border-radius: 8px;
+      padding: 1rem 1.1rem;
+      display: grid;
+      gap: 0.4rem;
+      font-size: 0.9rem;
+    }
+
+    .notes-box {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.95rem 1.1rem;
+      font-size: 0.85rem;
+      color: var(--ink-secondary);
+    }
+
+    .notes-box ul {
+      margin: 0.35rem 0 0.5rem;
+      padding-left: 1.2rem;
+    }
+
+    .code-preview {
+      margin: 0;
+      padding: 1rem;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      color: var(--ink);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.83rem;
+      line-height: 1.5;
+      overflow-x: auto;
+      max-height: 520px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <h1 class="brand-name">TalentIQ</h1>
+        <span class="brand-tag">Client Market Brief Workspace</span>
+      </div>
+      <div class="meta-pills">
+        <span class="meta-chip" id="thread-pill" hidden>Session: —</span>
+        <span class="meta-chip" id="store-pill">Preferences: loading…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <nav class="progress-bar" aria-label="Brief workflow progress" id="pipeline-stepper">
+      <span class="progress-step" data-step="assess" data-state="idle"><span class="progress-dot"></span>Review Request</span>
+      <span class="progress-sep" aria-hidden="true">/</span>
+      <span class="progress-step" data-step="clarify" data-state="idle"><span class="progress-dot"></span>Clarify Scope</span>
+      <span class="progress-sep" aria-hidden="true">/</span>
+      <span class="progress-step" data-step="plan" data-state="idle"><span class="progress-dot"></span>Search Plan</span>
+      <span class="progress-sep" aria-hidden="true">/</span>
+      <span class="progress-step" data-step="fetch" data-state="idle"><span class="progress-dot"></span>Gather Postings</span>
+      <span class="progress-sep" aria-hidden="true">/</span>
+      <span class="progress-step" data-step="batch" data-state="idle"><span class="progress-dot"></span>Analyze Market</span>
+      <span class="progress-sep" aria-hidden="true">/</span>
+      <span class="progress-step" data-step="brief" data-state="idle"><span class="progress-dot"></span>Market Brief</span>
+    </nav>
+
+    <section class="panel" aria-labelledby="intake-heading">
+      <h2 class="section-title" id="intake-heading">New Hiring Request</h2>
+      <p class="section-sub">Enter the role and target market to build an evidence-backed brief from live job postings.</p>
+
+      <div class="examples-row">
+        <span>Quick examples:</span>
+        <button type="button" class="link-chip" id="preset-clear-btn">Data Analyst, Bangalore</button>
+        <button type="button" class="link-chip" id="preset-ambig-btn">Engineer, Texas</button>
+      </div>
+
+      <form id="intake-form" aria-labelledby="intake-heading" novalidate>
+        <div class="field">
+          <label for="request-input">Role &amp; Location <span aria-hidden="true">*</span></label>
+          <input
+            type="text"
+            id="request-input"
+            name="request"
+            required
+            minlength="3"
+            aria-describedby="request-hint"
+            data-error="request-error"
+            placeholder="e.g. Senior Backend Engineer, Austin TX"
+          />
+          <span id="request-hint" class="hint">Broad requests like "Engineer, Texas" will pause to confirm discipline and city before searching.</span>
+          <div id="request-error" class="error-msg">Please enter a hiring role and location (at least 3 characters).</div>
+        </div>
+
+        <div class="row-3">
+          <div class="field">
+            <label for="seniority-select">Seniority</label>
+            <select id="seniority-select" name="seniority">
+              <option value="">Any level</option>
+              <option value="junior">Junior</option>
+              <option value="mid">Mid-level</option>
+              <option value="senior">Senior</option>
+              <option value="lead">Lead / Staff</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="work-mode-select">Work Arrangement</label>
+            <select id="work-mode-select" name="work_mode">
+              <option value="">Any arrangement</option>
+              <option value="onsite">On-site</option>
+              <option value="hybrid">Hybrid</option>
+              <option value="remote">Remote</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="currency-input">Currency</label>
+            <input type="text" id="currency-input" name="currency" maxlength="3" autocapitalize="characters" spellcheck="false" placeholder="Auto (e.g. USD, INR)" />
+          </div>
+          <div class="field">
+            <label for="user-id-input">Workspace Profile</label>
+            <input type="text" id="user-id-input" name="user_id" value="default" autocomplete="off" spellcheck="false" />
+          </div>
+        </div>
+
+        <div class="checkbox-row">
+          <input type="checkbox" id="approve-plan-toggle" name="require_plan_approval" checked />
+          <label for="approve-plan-toggle">Review and edit search queries before fetching live postings</label>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn-primary" id="start-btn">Generate Market Brief</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="alert-error" id="error-card" role="alert" hidden>
+      <span id="error-text"></span>
+      <button type="button" class="btn-secondary" id="dismiss-error-btn" style="min-height:36px; padding:0.3rem 0.75rem;">Dismiss</button>
+    </section>
+
+    <section class="status-strip" id="status-card" hidden aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <span id="status-text">Checking request details…</span>
+    </section>
+
+    <section class="pause-panel" id="interrupt-card" hidden aria-labelledby="interrupt-heading">
+      <h2 class="section-title" id="interrupt-heading" tabindex="-1">Input Needed</h2>
+      <p class="section-sub" id="interrupt-desc"></p>
+      <form id="interrupt-form" aria-labelledby="interrupt-heading"></form>
+    </section>
+
+    <section class="panel" id="brief-card" hidden aria-labelledby="brief-heading">
+      <div class="brief-header">
+        <div>
+          <h2 class="brief-title" id="brief-heading" tabindex="-1"></h2>
+          <p class="brief-meta" id="brief-meta"></p>
+        </div>
+        <div id="outlook-badge"></div>
+      </div>
+
+      <p class="summary-prose" id="brief-summary"></p>
+      <p class="outlook-line" id="outlook-reason"></p>
+
+      <div class="tablist" role="tablist" aria-label="Brief output views">
+        <button type="button" role="tab" id="tab-dashboard" aria-selected="true" tabindex="0">Brief Report</button>
+        <button type="button" role="tab" id="tab-markdown" aria-selected="false" tabindex="-1">Markdown</button>
+        <button type="button" role="tab" id="tab-json" aria-selected="false" tabindex="-1">JSON Data</button>
+      </div>
+
+      <div role="tabpanel" id="panel-dashboard" aria-labelledby="tab-dashboard">
+        <div class="panel-inner">
+          <div class="metric-strip" id="kpi-grid"></div>
+          <div id="salary-range-container"></div>
+
+          <h3 class="subhead">Key Market Insights</h3>
+          <div id="insights-list"></div>
+
+          <div class="two-col">
+            <div>
+              <h3 class="subhead">Most-Requested Skills</h3>
+              <div id="skills-list" class="skill-list"></div>
+            </div>
+            <div>
+              <h3 class="subhead">Top Hiring Employers</h3>
+              <ul id="employers-list" class="employer-list"></ul>
+            </div>
+          </div>
+
+          <h3 class="subhead">Client Recommendations</h3>
+          <div class="rec-box" id="recommendations-box"></div>
+
+          <h3 class="subhead">Run Notes &amp; Evidence Trail</h3>
+          <div class="notes-box" id="run-notes-box"></div>
+        </div>
+      </div>
+
+      <div role="tabpanel" id="panel-markdown" aria-labelledby="tab-markdown" hidden>
+        <div class="panel-inner">
+          <pre class="code-preview" id="markdown-preview"></pre>
+        </div>
+      </div>
+
+      <div role="tabpanel" id="panel-json" aria-labelledby="tab-json" hidden>
+        <div class="panel-inner">
+          <pre class="code-preview" id="json-preview"></pre>
+        </div>
+      </div>
+
+      <div class="actions" style="margin-top:1.25rem; padding-top:1rem; border-top:1px solid var(--border);">
+        <button type="button" class="btn-primary" id="download-md-btn">Export Markdown</button>
+        <button type="button" class="btn-secondary" id="download-json-btn">Export JSON</button>
+        <button type="button" class="btn-secondary" id="copy-md-btn">Copy Brief</button>
+        <button type="button" class="btn-secondary" id="new-run-btn" style="margin-left:auto;">Start New Request</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      threadId: null,
+      interruptType: null,
+      questions: [],
+      lastBrief: null,
+      lastMarkdown: "",
+      sawClarifyPause: false,
+    };
+
+    const announcer = document.createElement("div");
+    announcer.setAttribute("aria-live", "polite");
+    announcer.classList.add("visually-hidden");
+    document.body.append(announcer);
+
+    const linkError = (el, shown) => {
+      const errorId = el.dataset.error;
+      if (!errorId) return;
+      const ids = (el.getAttribute("aria-describedby") || "").split(/\s+/).filter((id) => id && id !== errorId);
+      if (shown) ids.push(errorId);
+      if (ids.length) el.setAttribute("aria-describedby", ids.join(" "));
+      else el.removeAttribute("aria-describedby");
+    };
+
+    const syncAria = (el) => {
+      if (!el.matches?.("input, select, textarea")) return;
+      const invalid = el.matches(":user-invalid");
+      el.setAttribute("aria-invalid", invalid ? "true" : "false");
+      linkError(el, invalid);
+    };
+
+    document.querySelectorAll("input, select, textarea").forEach(syncAria);
+    document.addEventListener("blur", (e) => syncAria(e.target), true);
+    document.addEventListener("input", (e) => { if (e.target.hasAttribute("aria-invalid")) syncAria(e.target); });
+    document.addEventListener("invalid", (e) => syncAria(e.target), true);
+
+    function setStepStates(map) {
+      for (const [step, st] of Object.entries(map)) {
+        const el = document.querySelector(`[data-step="${step}"]`);
+        if (el) el.dataset.state = st;
+      }
+    }
+
+    function showError(msg) {
+      const card = document.getElementById("error-card");
+      document.getElementById("error-text").textContent = msg;
+      card.hidden = false;
+      announcer.textContent = msg;
+    }
+
+    function clearError() {
+      document.getElementById("error-card").hidden = true;
+    }
+
+    document.getElementById("dismiss-error-btn").addEventListener("click", clearError);
+
+    async function refreshPreferences() {
+      const userId = document.getElementById("user-id-input").value.trim() || "default";
+      try {
+        const res = await fetch(`/api/preferences/${encodeURIComponent(userId)}`);
+        const data = await res.json();
+        const prefs = data.preferences || {};
+        const pill = document.getElementById("store-pill");
+        if (prefs.preferred_currency) {
+          pill.textContent = `Saved (${userId}): ${prefs.preferred_currency}${prefs.default_work_mode ? " · " + prefs.default_work_mode : ""}`;
+        } else {
+          pill.textContent = `Profile: ${userId}`;
+        }
+      } catch {
+        document.getElementById("store-pill").textContent = "Profile: default";
+      }
+    }
+
+    function setBusy(busy, message = "") {
+      document.getElementById("start-btn").disabled = busy;
+      const statusCard = document.getElementById("status-card");
+      if (busy) {
+        document.getElementById("status-text").textContent = message;
+        statusCard.hidden = false;
+      } else {
+        statusCard.hidden = true;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function handleGraphResult(data) {
+      state.threadId = data.thread_id;
+      const threadPill = document.getElementById("thread-pill");
+      threadPill.textContent = `Run: ${data.thread_id}`;
+      threadPill.hidden = false;
+
+      const interruptCard = document.getElementById("interrupt-card");
+      const briefCard = document.getElementById("brief-card");
+
+      if (data.status === "interrupted") {
+        briefCard.hidden = true;
+        if (data.interrupt?.type === "clarification") {
+          state.sawClarifyPause = true;
+          setStepStates({ assess: "done", clarify: "paused", plan: "idle", fetch: "idle", batch: "idle", brief: "idle" });
+        } else if (data.interrupt?.type === "plan_approval") {
+          setStepStates({
+            assess: "done",
+            clarify: state.sawClarifyPause ? "done" : "skipped",
+            plan: "paused",
+            fetch: "idle",
+            batch: "idle",
+            brief: "idle",
+          });
+        }
+        renderInterruptForm(data.interrupt);
+        interruptCard.hidden = false;
+        document.getElementById("interrupt-heading").focus();
+        interruptCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        return;
+      }
+
+      interruptCard.hidden = true;
+      state.lastBrief = data.brief;
+      state.lastMarkdown = data.markdown || "";
+      setStepStates({
+        assess: "done",
+        clarify: (data.brief?.run_notes?.questions_asked?.length || state.sawClarifyPause) ? "done" : "skipped",
+        plan: "done",
+        fetch: "done",
+        batch: "done",
+        brief: "done",
+      });
+      renderBrief(data.brief);
+      briefCard.hidden = false;
+      refreshPreferences();
+      document.getElementById("brief-heading").focus();
+      briefCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function renderInterruptForm(payload) {
+      const form = document.getElementById("interrupt-form");
+      const desc = document.getElementById("interrupt-desc");
+      const heading = document.getElementById("interrupt-heading");
+      state.interruptType = payload.type;
+      form.innerHTML = "";
+
+      if (payload.type === "clarification") {
+        heading.textContent = "Quick Clarification Needed";
+        desc.textContent = payload.message || "Answer 1–3 brief questions so we pull the right job postings.";
+        state.questions = payload.questions || [];
+        state.questions.forEach((q, idx) => {
+          const wrap = document.createElement("div");
+          wrap.className = "field";
+          const id = `clarify-q-${idx}`;
+          wrap.innerHTML = `
+            <label for="${id}">${idx + 1}. ${escapeHtml(q)}</label>
+            <input type="text" id="${id}" name="q_${idx}" required placeholder="Your answer..." />
+          `;
+          form.appendChild(wrap);
+        });
+        const btn = document.createElement("button");
+        btn.type = "submit";
+        btn.className = "btn-primary";
+        btn.textContent = "Continue";
+        form.appendChild(btn);
+      } else if (payload.type === "plan_approval") {
+        const plan = payload.search_plan || {};
+        heading.textContent = "Review Search Plan";
+        desc.textContent = plan.rationale || "Confirm or adjust the job titles, location, and window before pulling live postings.";
+        form.innerHTML = `
+          <div class="field">
+            <label for="plan-titles">Job Title Variants (comma-separated)</label>
+            <input type="text" id="plan-titles" value="${escapeHtml((plan.title_variants || []).join(", "))}" required />
+          </div>
+          <div class="row-3">
+            <div class="field">
+              <label for="plan-location">Location</label>
+              <input type="text" id="plan-location" value="${escapeHtml(plan.location || "")}" />
+            </div>
+            <div class="field">
+              <label for="plan-days">Lookback (days)</label>
+              <input type="number" id="plan-days" min="7" max="180" value="${Number(plan.max_days_old || 30)}" required />
+            </div>
+            <div class="field">
+              <label for="plan-target">Target Postings</label>
+              <input type="number" id="plan-target" min="15" max="250" value="${Number(plan.target_postings || 60)}" required />
+            </div>
+          </div>
+          <button type="submit" class="btn-primary">Approve &amp; Gather Postings</button>
+        `;
+      }
+    }
+
+    function fmtMoney(val, curr) {
+      if (val === null || val === undefined) return "N/A";
+      return `${curr} ${Math.round(val).toLocaleString()}`;
+    }
+
+    function renderSalaryRange(salary) {
+      const container = document.getElementById("salary-range-container");
+      if (!salary || salary.disclosed_count === 0 || salary.min_pay === null || salary.max_pay === null) {
+        container.innerHTML = `<div class="range-box"><span class="hint">No employer-disclosed non-predicted salary figures were available in the retrieved postings.</span></div>`;
+        return;
+      }
+      const span = Math.max(1, salary.max_pay - salary.min_pay);
+      const p25Pct = ((salary.p25_pay - salary.min_pay) / span) * 100;
+      const p75Pct = ((salary.p75_pay - salary.min_pay) / span) * 100;
+      const medPct = ((salary.median_pay - salary.min_pay) / span) * 100;
+      container.innerHTML = `
+        <div class="range-box">
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; font-size:0.88rem;">
+            <strong>Annual Compensation Spread (${escapeHtml(salary.currency)})</strong>
+            <span class="hint">Middle 50% highlighted · ${salary.disclosed_count} disclosed postings (${salary.disclosure_rate_pct}%)</span>
+          </div>
+          <div class="range-track" aria-hidden="true">
+            <div class="range-iqr" style="left:${p25Pct}%; width:${Math.max(2, p75Pct - p25Pct)}%;"></div>
+            <div class="range-median" style="left:${medPct}%;"></div>
+          </div>
+          <div class="range-labels">
+            <span>Min: ${fmtMoney(salary.min_pay, salary.currency)}</span>
+            <span>P25: ${fmtMoney(salary.p25_pay, salary.currency)}</span>
+            <strong style="color:var(--ink);">Median: ${fmtMoney(salary.median_pay, salary.currency)}</strong>
+            <span>P75: ${fmtMoney(salary.p75_pay, salary.currency)}</span>
+            <span>Max: ${fmtMoney(salary.max_pay, salary.currency)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBrief(brief) {
+      document.getElementById("brief-heading").textContent = `${brief.role} — ${brief.location}`;
+      document.getElementById("brief-meta").textContent = `Prepared ${brief.generated_at} · Annualized in ${brief.currency}`;
+      document.getElementById("brief-summary").textContent = brief.summary;
+
+      const outlookClass = brief.hiring_outlook.label === "Favourable"
+        ? "outlook-favourable"
+        : (brief.hiring_outlook.label === "Competitive" ? "outlook-competitive" : "outlook-hard");
+      document.getElementById("outlook-badge").innerHTML = `<span class="badge ${outlookClass}">Outlook: ${escapeHtml(brief.hiring_outlook.label)}</span>`;
+      document.getElementById("outlook-reason").textContent = brief.hiring_outlook.reason;
+
+      const m = brief.metrics;
+      const s = m.salary;
+      const r = m.recency;
+      const kpis = [
+        { label: "Total Market Openings", value: m.total_api_reported_openings ?? "N/A" },
+        { label: "Relevant Analysed", value: `${m.relevant_postings_count} / ${m.deduped_postings_count}` },
+        { label: "Posted ≤7d / 8–30d", value: `${r.last_7_days} / ${r.days_8_to_30}` },
+        { label: "Median Annual Pay", value: fmtMoney(s.median_pay, s.currency) },
+        { label: "Pay Disclosure", value: `${s.disclosure_rate_pct}% (${s.disclosed_count})` }
+      ];
+      document.getElementById("kpi-grid").innerHTML = kpis.map(k => `
+        <div class="metric-cell">
+          <div class="metric-label">${escapeHtml(k.label)}</div>
+          <div class="metric-val">${escapeHtml(k.value)}</div>
+        </div>
+      `).join("");
+
+      renderSalaryRange(s);
+
+      document.getElementById("insights-list").innerHTML = (brief.insights || []).map(item => {
+        const cls = item.confidence === "High" ? "badge-high" : (item.confidence === "Medium" ? "badge-medium" : "badge-low");
+        return `
+          <div class="insight-row">
+            <div class="insight-head">
+              <span class="badge ${cls}">${escapeHtml(item.confidence)} confidence</span>
+              <span class="hint">${item.supporting_postings} postings · ${escapeHtml(item.category)}</span>
+            </div>
+            <div>${escapeHtml(item.finding)}</div>
+            ${item.caveat ? `<div class="hint" style="margin-top:0.25rem;">Note: ${escapeHtml(item.caveat)}</div>` : ""}
+          </div>
+        `;
+      }).join("");
+
+      const maxSkill = Math.max(1, ...((m.top_skills || []).map(x => x.posting_count)));
+      document.getElementById("skills-list").innerHTML = (m.top_skills || []).length
+        ? m.top_skills.slice(0, 10).map(sk => `
+            <div class="skill-row">
+              <span>${escapeHtml(sk.skill)}</span>
+              <div class="bar-track"><div class="bar-fill" style="width:${(sk.posting_count / maxSkill) * 100}%"></div></div>
+              <span class="hint" style="text-align:right;">${sk.posting_count} (${sk.share_pct}%)</span>
+            </div>
+          `).join("")
+        : `<p class="hint">No skills extracted from postings.</p>`;
+
+      document.getElementById("employers-list").innerHTML = (m.top_employers || []).length
+        ? m.top_employers.map(e => `<li><span>${escapeHtml(e.company)}</span><strong>${e.posting_count}</strong></li>`).join("")
+        : `<li><span class="hint">No named employers disclosed.</span></li>`;
+
+      const rec = brief.recommendations;
+      document.getElementById("recommendations-box").innerHTML = `
+        <div><strong>Suggested Title:</strong> ${escapeHtml(rec.suggested_job_title)}</div>
+        <div><strong>Target Salary Band:</strong> ${escapeHtml(rec.salary_band)}</div>
+        <div><strong>Lead JD Skills:</strong> ${escapeHtml((rec.top_skills_to_lead || []).join(", ") || "N/A")}</div>
+        <div><strong>Ad Positioning:</strong> ${escapeHtml(rec.ad_positioning_note)}</div>
+      `;
+
+      const rn = brief.run_notes;
+      document.getElementById("run-notes-box").innerHTML = `
+        <div><strong>Volume Trail:</strong> ${rn.postings_fetched_raw} fetched → ${rn.postings_deduped} deduplicated → ${rn.postings_analysed} relevant · <strong>Broadening Retries:</strong> ${rn.search_retries}/2</div>
+        ${rn.questions_asked?.length ? `<div style="margin-top:0.45rem;"><strong>Clarifications:</strong><ul>${rn.questions_asked.map(q => `<li>${escapeHtml(q)} → <em>${escapeHtml(rn.answers_given?.[q] || "")}</em></li>`).join("")}</ul></div>` : `<div style="margin-top:0.35rem;">Request was clear; no clarifying pause was required.</div>`}
+        ${rn.broadening_applied?.length ? `<div style="margin-top:0.45rem;"><strong>Search Broadening:</strong><ul>${rn.broadening_applied.map(b => `<li>${escapeHtml(b)}</li>`).join("")}</ul></div>` : ""}
+        ${rn.assumptions?.length ? `<div style="margin-top:0.45rem;"><strong>Methodology &amp; Assumptions:</strong><ul>${rn.assumptions.map(a => `<li>${escapeHtml(a)}</li>`).join("")}</ul></div>` : ""}
+        ${rn.api_errors?.length ? `<div style="margin-top:0.45rem;"><strong>API Notices:</strong><ul>${rn.api_errors.map(err => `<li>${escapeHtml(err)}</li>`).join("")}</ul></div>` : ""}
+      `;
+
+      document.getElementById("markdown-preview").textContent = state.lastMarkdown;
+      document.getElementById("json-preview").textContent = JSON.stringify(brief, null, 2);
+      selectTab(document.getElementById("tab-dashboard"), false);
+    }
+
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    const panels = [...document.querySelectorAll('[role="tabpanel"]')];
+
+    function selectTab(selectedTab, moveFocus = true) {
+      tabs.forEach((tab, idx) => {
+        const active = tab === selectedTab;
+        tab.setAttribute("aria-selected", active ? "true" : "false");
+        tab.tabIndex = active ? 0 : -1;
+        panels[idx].hidden = !active;
+      });
+      if (moveFocus) selectedTab.focus();
+    }
+
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener("click", () => selectTab(tab, false));
+      tab.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") selectTab(tabs[(idx + 1) % tabs.length]);
+        else if (e.key === "ArrowLeft") selectTab(tabs[(idx - 1 + tabs.length) % tabs.length]);
+        else if (e.key === "Home") selectTab(tabs[0]);
+        else if (e.key === "End") selectTab(tabs[tabs.length - 1]);
+      });
+    });
+
+    document.getElementById("preset-clear-btn").addEventListener("click", () => {
+      document.getElementById("request-input").value = "Data Analyst, Bangalore";
+      document.getElementById("approve-plan-toggle").checked = false;
+      syncAria(document.getElementById("request-input"));
+    });
+
+    document.getElementById("preset-ambig-btn").addEventListener("click", () => {
+      document.getElementById("request-input").value = "Engineer, Texas";
+      document.getElementById("approve-plan-toggle").checked = true;
+      syncAria(document.getElementById("request-input"));
+    });
+
+    document.getElementById("new-run-btn").addEventListener("click", () => {
+      state.threadId = null;
+      state.sawClarifyPause = false;
+      document.getElementById("thread-pill").hidden = true;
+      document.getElementById("interrupt-card").hidden = true;
+      document.getElementById("brief-card").hidden = true;
+      clearError();
+      setStepStates({ assess: "idle", clarify: "idle", plan: "idle", fetch: "idle", batch: "idle", brief: "idle" });
+      document.getElementById("request-input").focus();
+    });
+
+    document.getElementById("user-id-input").addEventListener("change", refreshPreferences);
+
+    document.getElementById("intake-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearError();
+      const form = e.currentTarget;
+      if (!form.checkValidity()) {
+        const firstInvalid = form.querySelector(":invalid");
+        if (firstInvalid) { syncAria(firstInvalid); firstInvalid.focus(); }
+        return;
+      }
+      state.sawClarifyPause = false;
+      setStepStates({ assess: "active", clarify: "idle", plan: "idle", fetch: "idle", batch: "idle", brief: "idle" });
+      setBusy(true, "Reviewing request and gathering live postings…");
+      try {
+        const res = await fetch("/api/runs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            request: document.getElementById("request-input").value,
+            seniority: document.getElementById("seniority-select").value || null,
+            work_mode: document.getElementById("work-mode-select").value || null,
+            currency: document.getElementById("currency-input").value,
+            user_id: document.getElementById("user-id-input").value || "default",
+            require_plan_approval: document.getElementById("approve-plan-toggle").checked,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Request failed");
+        handleGraphResult(data);
+      } catch (err) {
+        showError(`Could not complete request: ${err.message}`);
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    document.getElementById("interrupt-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearError();
+      let payload;
+      if (state.interruptType === "clarification") {
+        payload = {};
+        state.questions.forEach((q, idx) => {
+          payload[q] = document.getElementById(`clarify-q-${idx}`).value.trim();
+        });
+        setStepStates({ clarify: "done", plan: "active", fetch: "active", batch: "active" });
+      } else if (state.interruptType === "plan_approval") {
+        payload = {
+          title_variants: document.getElementById("plan-titles").value.split(",").map(s => s.trim()).filter(Boolean),
+          location: document.getElementById("plan-location").value.trim(),
+          max_days_old: Number(document.getElementById("plan-days").value),
+          target_postings: Number(document.getElementById("plan-target").value),
+        };
+        setStepStates({ plan: "done", fetch: "active", batch: "active" });
+      }
+      setBusy(true, "Gathering live postings and analyzing market data…");
+      try {
+        const res = await fetch(`/api/runs/${encodeURIComponent(state.threadId)}/resume`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ payload }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Resume failed");
+        handleGraphResult(data);
+      } catch (err) {
+        showError(`Could not resume run: ${err.message}`);
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById("download-md-btn").addEventListener("click", () => {
+      if (state.lastMarkdown) downloadFile("talentiq_brief.md", state.lastMarkdown, "text/markdown");
+    });
+
+    document.getElementById("download-json-btn").addEventListener("click", () => {
+      if (state.lastBrief) downloadFile("talentiq_brief.json", JSON.stringify(state.lastBrief, null, 2), "application/json");
+    });
+
+    document.getElementById("copy-md-btn").addEventListener("click", async () => {
+      if (!state.lastMarkdown) return;
+      try {
+        await navigator.clipboard.writeText(state.lastMarkdown);
+        announcer.textContent = "Markdown brief copied to clipboard.";
+      } catch {
+        showError("Clipboard permission denied; use Export Markdown instead.");
+      }
+    });
+
+    refreshPreferences();
+  </script>
+</body>
+</html>
