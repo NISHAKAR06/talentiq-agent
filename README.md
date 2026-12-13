@@ -2,7 +2,7 @@
 
 **TalentIQ** is a human-in-the-loop (HITL) talent market intelligence agent built with **LangGraph**, **LangChain**, **FastAPI**, **Google Gemini**, and the **Adzuna Jobs API**. Given a hiring request (such as `"Data Analyst, Bangalore"` or `"Engineer, Texas"`), it clarifies ambiguous requirements when needed, gathers live job postings via tool calling, performs deterministic compensation and skill analysis, and outputs an evidence-backed **Talent Market Brief** in **JSON** and **Markdown**.
 
-For a full engineering deep-dive covering architecture decisions, LangGraph state mechanics, security controls, and real-world design trade-offs, see [`WRITEUP.md`](WRITEUP.md) (and [`docs/writeup.md`](docs/writeup.md) for the 1-page summary).
+For a full engineering deep-dive covering architecture decisions, LangGraph state mechanics, security controls, database persistence, and design trade-offs, see [`docs/writeup.md`](docs/writeup.md) alongside [`docs/architecture.md`](docs/architecture.md), [`docs/backend.md`](docs/backend.md), [`docs/database.md`](docs/database.md), [`docs/frontend.md`](docs/frontend.md), [`docs/agent.md`](docs/agent.md), [`docs/events.md`](docs/events.md), [`docs/schema.sql`](docs/schema.sql), and [`docs/writeup.txt`](docs/writeup.txt).
 
 ---
 
@@ -22,7 +22,7 @@ TalentIQ automates that workflow while keeping humans in control at high-leverag
 ```mermaid
 flowchart TD
     UI["React SaaS App (frontend/src/) / CLI"] --> API["FastAPI Server (backend/src/talentiq/web/app.py)"]
-    API --> WF["TalentIQWorkflow (SqliteSaver + RunHistoryStore + SavedJobStore + Preferences)"]
+    API --> WF["TalentIQWorkflow (PostgresSaver/SqliteSaver + Store + RunHistory + SavedJobs)"]
 
     WF --> START([START]) --> intake["IntakeRequestNode (deterministic)"]
     intake --> assess["AssessRequestNode (Gemini structured)"]
@@ -54,10 +54,10 @@ flowchart TD
 | **Orchestration** | LangGraph (`StateGraph`, `interrupt`, `Command`, `Send`, `PostgresSaver`/`SqliteSaver`, `BaseStore`) | Stateful workflow, HITL checkpointing, parallel map-reduce workers, cross-run preference memory |
 | **LLM & Schemas** | LangChain (`langchain-google-genai`), Google Gemini 3.x, Pydantic v2 | Multi-model structured outputs (`with_structured_output`), retry/fallback chains, tool calling (`@tool`) |
 | **External Data** | Adzuna Jobs API via `httpx` + `tenacity` | Live job posting search with exponential backoff on HTTP 429/5xx/timeouts |
-| **Frontend** | React, TypeScript, Vite, Tailwind CSS, shadcn/ui patterns, Recharts, Lucide, React Router, TanStack Query | Dark-rail + light-canvas B2B analytics UI across 7 pages (`Dashboard`, `Job Discovery`, `Market Intelligence`, `Salary Insights`, `AI Market Report`, `Saved Searches`, `Settings`) |
+| **Frontend** | React, TypeScript, Vite, Tailwind CSS, Recharts, Lucide, React Router, TanStack Query | Monochrome black-and-white (`#09090B` / `#FAFAFA`) B2B analytics UI + browser BYOK `ApiKeysModal` across 7 pages (`Dashboard`, `Job Discovery`, `Market Intelligence`, `Salary Insights`, `AI Market Report`, `Saved Searches`, `Settings`) |
 | **Backend & Validation** | FastAPI, Uvicorn, Pydantic, `psycopg` | Typed REST endpoints, strict request validation, sanitized error responses, PostgreSQL (`DATABASE_URL`) or SQLite persistence, and SPA serving |
 | **CLI & Formatting** | Rich, `argparse`, custom `BriefFormatter` | Interactive terminal runner, sample exporter, structured JSON + Markdown rendering |
-| **Quality & CI** | `pytest`, `ruff`, Docker, GitHub Actions | Offline mocked test suite (`32` tests), marked live integration tests (`3` tests), automated lint/test CI |
+| **Quality & CI** | `pytest`, `ruff`, Docker, GitHub Actions | Offline mocked & eval test suite (`35` tests across `api/`, `evals/`, `graph/`, `unit/`), marked live integration tests (`3` tests), automated lint/test CI |
 
 ---
 
@@ -104,18 +104,18 @@ flowchart TD
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/` | Serves the built React app (`frontend/dist/index.html`) or static fallback UI |
-| `GET` | `/api/health` | Liveness check plus supported Adzuna country codes & currency map |
-| `GET` | `/api/runs` | Lists persisted run history summaries (`user_id`, `limit`) |
-| `POST` | `/api/runs` | Starts a new graph thread; returns `interrupted` or `completed` (`brief`, `markdown`, `postings`) |
+| `GET` | `/` | — | Returns API JSON on `VERCEL`, else serves built `frontend/dist/index.html` or static fallback |
+| `GET` | `/api/health` | — | Liveness check (`database`: `postgres`\|`sqlite`, `server_keys_configured`) + country/currency map |
+| `GET` | `/api/runs` | — | Lists persisted run history summaries (`user_id`, `limit`) |
+| `POST` | `/api/runs` | Starts a new graph thread (`X-Gemini-Api-Key` / `X-Adzuna-App-*` headers supported); returns `interrupted` or `completed` |
 | `GET` | `/api/runs/{thread_id}` | Inspects thread state (`404` if not found) |
 | `POST` | `/api/runs/{thread_id}/resume` | Resumes a paused HITL thread with `Command(resume=payload)` |
 | `GET` | `/api/preferences/{user_id}` | Reads saved `LangGraph Store` defaults for a validated `user_id` |
 | `PUT` | `/api/preferences/{user_id}` | Updates saved user preferences (`preferred_currency`, `default_country_code`, work mode, target count) |
 | `GET` | `/api/jobs/search` | Direct deduplicated live Adzuna job search for the Job Discovery page |
-| `GET` / `POST` / `DELETE` | `/api/saved-jobs/{user_id}` | Reads, bookmarks, or removes saved postings (`SavedPosting`, preserving `experience_level` & `skills`) in SQLite |
+| `GET` / `POST` / `DELETE` | `/api/saved-jobs/{user_id}` | Reads, bookmarks, or removes saved postings (`SavedPosting`, preserving `experience_level` & `skills`) in PostgreSQL or SQLite |
 
-Persistence splits LangGraph thread checkpoints (`data/talentiq.db`) from workspace run history and saved jobs (`data/workspace.db`) using WAL mode, `busy_timeout=10000`, and automatic `PRAGMA quick_check` backup/recovery via `open_healthy_sqlite()`.
+When `DATABASE_URL` is configured (e.g. Neon PostgreSQL), `PostgresSaver`, `PostgresStore`, `RunHistoryStore`, and `SavedJobStore` share a `psycopg_pool` (`prepare_threshold=0`). Locally without `DATABASE_URL`, SQLite splits LangGraph checkpoints (`data/talentiq.db`) from workspace history/saved jobs (`data/workspace.db`) using WAL mode, `busy_timeout=10000`, and `open_healthy_sqlite()` recovery.
 
 **Example `POST /api/runs` Request:**
 
@@ -149,11 +149,13 @@ GEMINI_TERTIARY_MODEL=gemini-3.6-flash
 ADZUNA_APP_ID=your_adzuna_app_id_here
 ADZUNA_APP_KEY=your_adzuna_app_key_here
 
-# Optional Runtime & Compensation Settings
+# Optional Persistence, CORS & Compensation Settings
 TALENTIQ_DB_PATH=data/talentiq.db
+# DATABASE_URL=postgresql://user:password@ep-example-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require
 TALENTIQ_LOG_LEVEL=INFO
 TALENTIQ_LOG_JSON=false
 # TALENTIQ_FX_RATES={"INR":84.5,"EUR":0.93}
+# TALENTIQ_CORS_ORIGINS=https://your-custom-domain.com
 ```
 
 ---
@@ -215,9 +217,9 @@ uv run talentiq "Engineer, Texas" --approve-plan --currency USD --work-mode hybr
 By default, `pytest` runs only the **offline** mocked suite (`addopts = "-m 'not live'"` in `backend/pyproject.toml`) so CI and local reviewers need zero external API keys:
 
 ```bash
-# Backend offline unit, validation, resilience, and workflow test suite (32 tests) + Ruff lint
+# Backend offline unit, validation, resilience, eval, and workflow test suite (35 tests) + Ruff lint
 cd backend
-uv run ruff check src tests
+uv run ruff check src tests main.py
 uv run pytest -v
 
 # Live Gemini + Adzuna integration tests (requires real .env keys)
@@ -230,12 +232,13 @@ npm run build
 
 | Test Suite | Scope |
 | :--- | :--- |
-| [`backend/tests/test_api_security.py`](backend/tests/test_api_security.py) | `422` payload validation (`extra="forbid"`, currency, `user_id`, request length), `PUT /api/preferences`, `/api/runs` history, `/api/saved-jobs` (`SavedPosting` `experience_level`/`skills`), `404` missing API routes/threads, SPA fallback, sanitized `500` error masking, `SecretRedactingFilter` |
-| [`backend/tests/test_workflow_offline.py`](backend/tests/test_workflow_offline.py) | Offline mocked end-to-end LangGraph runs: clear flow + `Send()` partial failure isolation, HITL clarify + plan edit, HITL plan rejection short-circuit, API/LLM fallback state preservation, non-empty structured validator |
-| [`backend/tests/test_api_resilience.py`](backend/tests/test_api_resilience.py) | Adzuna 429 retries, timeouts, malformed postings/JSON skipped cleanly, `WriteBriefNode.calibrate_insights()` zero-evidence regression suite, `>200`-posting aggregation, vague answers |
-| [`backend/tests/test_salary_and_dedupe.py`](backend/tests/test_salary_and_dedupe.py) | 3-key deduplication, hourly/monthly/zero-bound math, predicted-salary exclusion, `<5` sample validation, experience segmentation, configurable FX overrides, once-per-posting skill merging |
-| [`backend/tests/test_graph_routing.py`](backend/tests/test_graph_routing.py) | All conditional edges (including `route_after_approve`), `>200` `Send()` batching, `0`-posting route, `PersistentPreferencesStore` roundtrip, `open_healthy_sqlite()` corrupt-DB recovery |
-| [`backend/tests/test_live_integration.py`](backend/tests/test_live_integration.py) | Offline FastAPI health/UI check + `3` `@pytest.mark.live` real Gemini/Adzuna runs |
+| [`backend/tests/api/test_api_security.py`](backend/tests/api/test_api_security.py) | `422` payload validation (`extra="forbid"`, currency, `user_id`), BYOK `X-*` headers, `PUT /api/preferences`, `/api/runs`, `/api/saved-jobs`, `404`, sanitized `500`, `SecretRedactingFilter` |
+| [`backend/tests/api/test_live_integration.py`](backend/tests/api/test_live_integration.py) | Offline FastAPI health/UI check + `3` `@pytest.mark.live` real Gemini/Adzuna runs |
+| [`backend/tests/evals/test_brief_quality_evals.py`](backend/tests/evals/test_brief_quality_evals.py) | Offline groundedness, deduplication, predicted-pay exclusion, and confidence calibration evals using `backend/tests/fixtures/adzuna/` |
+| [`backend/tests/graph/test_workflow_offline.py`](backend/tests/graph/test_workflow_offline.py) | Offline mocked end-to-end LangGraph runs: clear flow + `Send()` partial failure isolation, HITL clarify + plan edit, HITL plan rejection, API/LLM fallback |
+| [`backend/tests/graph/test_graph_routing.py`](backend/tests/graph/test_graph_routing.py) | Conditional edges (including `route_after_approve`), `>200` `Send()` batching, `0`-posting route, `PersistentPreferencesStore`, `open_healthy_sqlite()` |
+| [`backend/tests/unit/test_api_resilience.py`](backend/tests/unit/test_api_resilience.py) | Adzuna 429 retries, timeouts, malformed postings/JSON skipped cleanly, `WriteBriefNode.calibrate_insights()` zero-evidence regression suite, `>200`-posting aggregation, vague answers |
+| [`backend/tests/unit/test_salary_and_dedupe.py`](backend/tests/unit/test_salary_and_dedupe.py) | 3-key deduplication, hourly/monthly/zero-bound math, predicted-salary exclusion, `<5` sample validation, experience segmentation, configurable FX overrides, once-per-posting skill merging |
 
 ---
 
@@ -243,22 +246,22 @@ npm run build
 
 ### Security Controls
 - **Strict Payload Validation**: `StartRunRequest` and `ResumeRunRequest` use Pydantic `ConfigDict(extra="forbid")`, regex-checked `user_id` (`^[a-zA-Z0-9._-]{1,64}$`), bounded request lengths, and 3-letter ISO currency validation.
-- **Secret Hygiene & Sanitized Errors**: Secrets live only in gitignored `.env`, use `Field(repr=False)` in `Settings`, are scrubbed from logs via `SecretRedactingFilter`, and HTTP `500` handlers return only an opaque `error_id` reference.
-- **Prototype Access Model**: Endpoints currently run without user authentication for straightforward local usage; place behind an authenticating reverse proxy or add token/OAuth middleware before exposing publicly.
+- **BYOK Request Isolation & Secret Hygiene**: Secrets stay in gitignored `.env`, use `Field(repr=False)` in `Settings`, and browser-supplied `X-Gemini-Api-Key` / `X-Adzuna-App-*` HTTPS headers are scoped per request and scrubbed via `SecretRedactingFilter` (never saved to PostgreSQL/SQLite). HTTP `500` handlers return only an opaque `error_id` reference.
+- **Open Access Model**: Endpoints do not enforce login/OAuth tokens so local and BYOK deployments work seamlessly; place behind an authenticating reverse proxy or add OAuth2/JWT before hosting private multi-tenant accounts.
 
-### Vercel (Separate Backend & Frontend Projects)
+### Vercel (Separate Backend & Frontend Projects — No Docker Used)
 
-You can deploy `backend/` and `frontend/` as two independent Vercel projects from this repository:
+Vercel deploys `backend/` and `frontend/` directly using its managed Python and Node runtimes (Vercel **does not** use `backend/Dockerfile`):
 
 1. **Backend Project (`Root Directory = backend`):**
    - Uses [`backend/main.py`](backend/main.py), [`backend/vercel.json`](backend/vercel.json) (`maxDuration: 60` via zero-config FastAPI detection), [`backend/.vercelignore`](backend/.vercelignore), and [`backend/requirements.txt`](backend/requirements.txt).
-   - Set environment variables in Vercel: `GEMINI_API_KEY`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, and `DATABASE_URL` (for persistent **Neon** / **Supabase PostgreSQL** storage across serverless cold starts), plus optional `TALENTIQ_CORS_ORIGINS` for custom domains (`*.vercel.app` origins are matched automatically).
+   - Set environment variables in Vercel: `DATABASE_URL` (Neon / Supabase PostgreSQL), plus optional `GEMINI_API_KEY`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` (leave these 3 unset for strict visitor BYOK mode), `TALENTIQ_LOG_JSON=true`, and optional `TALENTIQ_CORS_ORIGINS`.
    - When `DATABASE_URL` is configured, `PostgresSaver`, `PostgresStore`, `RunHistoryStore`, and `SavedJobStore` all persist to PostgreSQL over a shared `psycopg_pool` (`prepare_threshold=0` for Neon PgBouncer poolers). If `DATABASE_URL` is omitted on Vercel, `Settings` falls back to ephemeral `/tmp/talentiq_data/talentiq.db`.
 2. **Frontend Project (`Root Directory = frontend`):**
-   - Uses [`frontend/vercel.json`](frontend/vercel.json) (Vite build + SPA client-side routing rewrite) and [`frontend/.env.example`](frontend/.env.example).
-   - Set `VITE_API_BASE_URL` in Vercel to your deployed backend URL (for example `https://talentiq-backend.vercel.app`, no trailing slash) before building.
+   - Uses [`frontend/vercel.json`](frontend/vercel.json) (Vite build + SPA rewrite `/((?!assets/|api/).*)` -> `/index.html`) and [`frontend/.env.example`](frontend/.env.example).
+   - Set `VITE_API_BASE_URL` in Vercel (Config) to your deployed backend URL (for example `https://talentiq-backend.vercel.app`, no trailing slash) and redeploy.
 
-### Docker
+### Docker (For Container Hosts / Local Containers)
 
 Build and run with your `.env` file:
 
@@ -280,46 +283,66 @@ The container runs under a non-root `talentiq` user, persists SQLite checkpoints
 ```text
 talentiq-agent/
 ├── .github/workflows/ci.yml              # Automated backend Ruff/pytest + frontend build CI
-├── .gitignore                            # Excludes .env, .venv/, node_modules/, dist/, data/, *.db, *.pdf
+├── .gitignore                            # Excludes .env, .venv/, node_modules/, dist/, *.tsbuildinfo, data/, *.db, *.pdf
 ├── README.md                             # Project documentation
-├── WRITEUP.md                            # Comprehensive engineering write-up
 ├── docs/
-│   └── writeup.md                        # Concise 1-page architecture, HITL & failure modes note
+│   ├── agent.md                          # 13-node LangGraph state, router & calibration spec
+│   ├── architecture.md                   # End-to-end system architecture & Mermaid diagrams
+│   ├── backend.md                        # FastAPI routes, BYOK headers & service docs
+│   ├── database.md                       # Neon PostgreSQL & SQLite/JSON persistence design
+│   ├── demo_script.md                    # Walkthrough script
+│   ├── events.md                         # HTTP outcomes, HITL interrupts & audit logging
+│   ├── frontend.md                       # Monochrome React SPA, 7 pages & BYOK flow
+│   ├── schema.sql                        # PostgreSQL/SQLite schema definitions
+│   ├── writeup.md                        # Comprehensive 22-section engineering write-up
+│   └── writeup.txt                       # Plain-text engineering summary
 ├── samples/
-│   ├── clear_data_analyst_bangalore/
-│   └── ambiguous_engineer_texas/
+│   └── ambiguous_engineer_texas/         # Sample CLI output (brief.json, brief.md, transcript.md)
 ├── backend/
 │   ├── .dockerignore
 │   ├── .env.example                      # Environment variable template
-│   ├── .vercelignore                     # Excludes local .venv, caches, and SQLite data on Vercel
-│   ├── Dockerfile                        # Non-root Python 3.12-slim backend container
+│   ├── .vercelignore                     # Excludes local .venv, caches, tests & SQLite data on Vercel
+│   ├── Dockerfile                        # Non-root Python 3.12-slim container (not used by Vercel)
 │   ├── main.py                           # Vercel FastAPI ASGI entrypoint
 │   ├── vercel.json                       # Vercel backend maxDuration configuration
 │   ├── pyproject.toml                    # Backend dependencies, CLI scripts, pytest markers, Ruff
 │   ├── requirements.txt                  # Pinned runtime dependencies
 │   ├── uv.lock                           # Locked backend dependency graph
 │   ├── src/talentiq/
-│   │   ├── core/                         # config, logging, schemas, state, Store/SQLite stores
+│   │   ├── core/                         # config, logging, schemas, state, PostgreSQL/SQLite stores
 │   │   ├── services/                     # AdzunaClient, PostingDeduplicator, SalaryAnalyzer, MarketAggregator
 │   │   ├── prompts/                      # PromptTemplates
 │   │   ├── graph/                        # GraphRouter, TalentIQWorkflow, 13 modular node files
 │   │   ├── formatters/                   # BriefFormatter
 │   │   ├── cli/                          # TalentIQCLI
 │   │   └── web/                          # TalentIQWebServer (FastAPI REST API + SPA fallback)
-│   └── tests/                            # Offline unit, resilience, routing, validation & marked live tests
+│   └── tests/
+│       ├── conftest.py                   # Isolates offline tests from live .env DATABASE_URL
+│       ├── api/                          # Security, BYOK, Vercel & live-marked API tests
+│       ├── evals/                        # Fixture-backed groundedness & calibration evals
+│       ├── fixtures/adzuna/              # Static offline Adzuna JSON payloads
+│       ├── graph/                        # Routing, Send() batching & mocked workflow tests
+│       └── unit/                         # Resilience, salary math & deduplication tests
 └── frontend/
-    ├── .env.example                      # Optional VITE_API_BASE_URL for separate frontend deploys
-    ├── vercel.json                       # Vercel Vite SPA rewrite & build configuration
-    ├── index.html                        # Inter + JetBrains Mono fonts, TalentIQ metadata
+    ├── .env.example                      # VITE_API_BASE_URL for separate Vercel frontend deploys
+    ├── README.md                         # Frontend setup, design tokens & Vercel guide
+    ├── vercel.json                       # Vercel Vite SPA rewrite (`/((?!assets/|api/).*)`)
+    ├── index.html                        # Inter + JetBrains Mono fonts, monochrome body classes
     ├── package.json                      # React 18, TypeScript, Vite, Tailwind, Recharts, Router, TanStack Query
-    ├── tailwind.config.ts                # Sardine/Linear/Stripe-inspired tokens
+    ├── package-lock.json                 # Locked npm dependency tree
+    ├── postcss.config.js
+    ├── tailwind.config.ts                # Monochrome black-and-white tokens (#FAFAFA, #09090B, #E4E4E7)
     ├── tsconfig.json
     ├── vite.config.ts                    # Dev proxy for /api -> http://127.0.0.1:8000
     └── src/
+        ├── App.tsx                       # Root router & providers
+        ├── main.tsx
+        ├── index.css
+        ├── vite-env.d.ts                 # Vite env types (VITE_API_BASE_URL)
         ├── types/api.ts                  # Typed contracts matching FastAPI/Pydantic schemas
-        ├── lib/                          # API client + currency/date/export utilities
-        ├── context/WorkspaceContext.tsx  # Shared run state, preferences & HITL resume orchestration
-        ├── components/                   # Reusable UI primitives, AppLayout, InterruptPanel, NewRunModal
+        ├── lib/                          # api.ts, credentials.ts (BYOK localStorage), utils.ts
+        ├── context/WorkspaceContext.tsx  # Shared run state, preferences, BYOK modal & HITL resume
+        ├── components/                   # ui/, AppLayout, ApiKeysModal, InterruptPanel, NewRunModal
         └── pages/                        # Dashboard, JobDiscovery, MarketIntelligence, SalaryInsights, AiMarketReport, SavedSearches, Settings
 ```
 
