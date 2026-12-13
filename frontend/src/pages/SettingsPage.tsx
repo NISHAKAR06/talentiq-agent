@@ -88,7 +88,7 @@ export function SettingsPage() {
                   name="user_id"
                   value={profileInput}
                   onChange={(e) => setProfileInput(e.target.value)}
-                  pattern="[a-zA-Z0-9._-]{1,64}"
+                  pattern="[a-zA-Z0-9._\-]{1,64}"
                   required
                 />
                 <p className="mt-1 text-[11px] text-ink-muted">

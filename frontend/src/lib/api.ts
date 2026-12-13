@@ -20,11 +20,18 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
       ...(init?.headers || {}),
     },
   });
+  const contentType = (res.headers.get("content-type") || "").toLowerCase();
   let payload: Record<string, unknown> = {};
-  try {
-    payload = (await res.json()) as Record<string, unknown>;
-  } catch {
-    // Non-JSON response body
+  if (contentType.includes("application/json")) {
+    try {
+      payload = (await res.json()) as Record<string, unknown>;
+    } catch {
+      // Malformed JSON response body
+    }
+  } else if (res.ok) {
+    throw new Error(
+      "Backend API returned HTML instead of JSON. Set VITE_API_BASE_URL to your deployed FastAPI URL."
+    );
   }
   if (!res.ok) {
     const detail = typeof payload.detail === "string" ? payload.detail : `Request failed (${res.status})`;
