@@ -292,18 +292,22 @@ Human oversight prevents wasted searches and ensures search queries match actual
 
 ---
 
-## 13. Backend API Design (`src/talentiq/web/app.py`)
+## 13. Backend API Design (`backend/src/talentiq/web/app.py`)
 
 Verified directly from `TalentIQWebServer._register_routes()`:
 
 | Method | Path | Request Body | Response / Status Codes |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/` | — | `200` (`text/html`, prototype UI) |
-| `GET` | `/api/health` | — | `200` `{"status": "ok"}` |
-| `GET` | `/api/preferences/{user_id}` | — | `200` Saved preferences for validated `user_id`, `422` invalid `user_id` |
-| `POST` | `/api/runs` | `StartRunRequest`: `request`, `user_id`, `seniority`, `work_mode`, `currency`, `require_plan_approval` | `200` (`interrupted` or `completed` + `thread_id`), `422` validation error, `500` opaque `error_id` |
-| `GET` | `/api/runs/{thread_id}` | — | `200` Current checkpoint status, `404` unknown thread |
+| `GET` | `/` | — | `200` (`text/html`, React SPA `frontend/dist/index.html` or static fallback) |
+| `GET` | `/api/health` | — | `200` `{"status": "ok", "supported_countries": [...], "country_currency": {...}}` |
+| `GET` | `/api/runs` | Query: `user_id`, `limit` | `200` Persisted run history summaries from `RunHistoryStore` |
+| `POST` | `/api/runs` | `StartRunRequest`: `request`, `user_id`, `seniority`, `work_mode`, `currency`, `require_plan_approval` | `200` (`interrupted` or `completed` + `thread_id`, `brief`, `markdown`, `postings`), `422` validation error, `500` opaque `error_id` |
+| `GET` | `/api/runs/{thread_id}` | — | `200` Current checkpoint status + serialized `postings`, `404` unknown thread |
 | `POST` | `/api/runs/{thread_id}/resume` | `ResumeRunRequest`: `{"payload": ...}` | `200` (`interrupted` or `completed`), `500` opaque `error_id` |
+| `GET` | `/api/preferences/{user_id}` | — | `200` Saved preferences for validated `user_id`, `422` invalid `user_id` |
+| `PUT` | `/api/preferences/{user_id}` | `UpdatePreferencesRequest` | `200` Persists preferences into `PersistentPreferencesStore` |
+| `GET` | `/api/jobs/search` | Query: `query`, `location`, `country`, `max_days_old`, `page`, `results_per_page` | `200` Live deduplicated Adzuna postings with deterministic `experience_level` |
+| `GET` / `POST` / `DELETE` | `/api/saved-jobs/{user_id}` | `SaveJobRequest` (`posting`) | `200` SQLite-backed saved job bookmarks via `SavedJobStore` |
 
 ---
 
@@ -343,15 +347,16 @@ Actual observed offline run result after fixes: **29 passed, 3 deselected in 7.8
 
 ## 17. Project Structure
 
-- `src/talentiq/core/`: `config.py` (`Settings`, `LLMGateway`, FX & country maps), `logging.py` (`SecretRedactingFilter`, `StructuredFormatter`), `schemas.py` (Pydantic contracts), `state.py` (`TalentIQState`, `BatchWorkerState`), `store.py` (`PersistentPreferencesStore`).
-- `src/talentiq/services/`: `adzuna_client.py` (`AdzunaClient`, `@tool search_jobs`), `deduper.py` (`PostingDeduplicator`), `salary_analyzer.py` (`SalaryAnalyzer`), `market_aggregator.py` (`MarketAggregator`).
-- `src/talentiq/prompts/`: `templates.py` (`PromptTemplates`).
-- `src/talentiq/graph/`: `workflow.py` (`TalentIQWorkflow`), `router.py` (`GraphRouter`), and `nodes/` (`base.py` + 13 modular node classes).
-- `src/talentiq/formatters/`: `markdown.py` (`BriefFormatter`).
-- `src/talentiq/cli/`: `runner.py` (`TalentIQCLI`).
-- `src/talentiq/web/`: `app.py` (`TalentIQWebServer`), `static/index.html` (prototype browser UI).
-- `tests/`: Automated offline unit/security/resilience/workflow tests + marked live tests.
-- `Dockerfile`, `.dockerignore`, `.github/workflows/ci.yml`: Containerization and CI pipeline.
+- `backend/src/talentiq/core/`: `config.py`, `logging.py`, `schemas.py`, `state.py`, `store.py` (`PersistentPreferencesStore`, `RunHistoryStore`, `SavedJobStore`).
+- `backend/src/talentiq/services/`: `adzuna_client.py`, `deduper.py`, `salary_analyzer.py`, `market_aggregator.py`.
+- `backend/src/talentiq/prompts/`: `templates.py`.
+- `backend/src/talentiq/graph/`: `workflow.py`, `router.py`, and `nodes/` (`base.py` + 13 modular node classes).
+- `backend/src/talentiq/formatters/`: `markdown.py`.
+- `backend/src/talentiq/cli/`: `runner.py`.
+- `backend/src/talentiq/web/`: `app.py` (REST API + built React SPA fallback), `static/index.html`.
+- `backend/tests/`: Automated offline unit, validation, resilience, routing & workflow tests + marked live tests (`test_live_integration.py`).
+- `frontend/`: React + TypeScript + Vite + Tailwind CSS + Recharts + React Router + TanStack Query SaaS workspace (`Dashboard`, `JobDiscovery`, `MarketIntelligence`, `SalaryInsights`, `AiMarketReport`, `SavedSearches`, `Settings`).
+- `backend/Dockerfile`, `backend/.dockerignore`, `.github/workflows/ci.yml`: Containerization and CI pipeline.
 
 ---
 

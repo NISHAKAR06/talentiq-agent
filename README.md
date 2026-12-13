@@ -13,7 +13,7 @@ Hiring managers and recruiters often spend hours manually sampling job boards to
 TalentIQ automates that workflow while keeping humans in control at high-leverage decision points and preventing LLM hallucination on quantitative metrics:
 
 - Semantic tasks (clarity check, search query planning, batch relevance filtering, executive narrative) run through **Google Gemini** with strict **Pydantic** structured outputs.
-- Quantitative and stateful operations (deduplication, period/FX salary normalization, experience-level segmentation, percentile math, skill frequency counting, confidence-tag capping, HITL pauses, authentication, and checkpoint persistence) run deterministically in Python.
+- Quantitative and stateful operations (deduplication, period/FX salary normalization, experience-level segmentation, percentile math, skill frequency counting, confidence-tag capping, HITL pauses, and checkpoint persistence) run deterministically in Python.
 
 ---
 
@@ -21,8 +21,8 @@ TalentIQ automates that workflow while keeping humans in control at high-leverag
 
 ```mermaid
 flowchart TD
-    UI["Prototype Web UI / CLI Client"] --> API["FastAPI Server (TalentIQWebServer)"]
-    API --> WF["TalentIQWorkflow (SqliteSaver + PersistentPreferencesStore)"]
+    UI["React SaaS App (frontend/src/) / CLI"] --> API["FastAPI Server (backend/src/talentiq/web/app.py)"]
+    API --> WF["TalentIQWorkflow (SqliteSaver + RunHistoryStore + SavedJobStore + Preferences)"]
 
     WF --> START([START]) --> intake["IntakeRequestNode (deterministic)"]
     intake --> assess["AssessRequestNode (Gemini structured)"]
@@ -51,12 +51,13 @@ flowchart TD
 
 | Layer | Technology | Role |
 | :--- | :--- | :--- |
-| **Orchestration** | LangGraph (`StateGraph`, `interrupt`, `Command`, `Send`, `SqliteSaver`, `BaseStore`) | Stateful workflow, HITL checkpointing, parallel map-reduce workers, cross-run preference memory |
+| **Orchestration** | LangGraph (`StateGraph`, `interrupt`, `Command`, `Send`, `PostgresSaver`/`SqliteSaver`, `BaseStore`) | Stateful workflow, HITL checkpointing, parallel map-reduce workers, cross-run preference memory |
 | **LLM & Schemas** | LangChain (`langchain-google-genai`), Google Gemini 3.x, Pydantic v2 | Multi-model structured outputs (`with_structured_output`), retry/fallback chains, tool calling (`@tool`) |
 | **External Data** | Adzuna Jobs API via `httpx` + `tenacity` | Live job posting search with exponential backoff on HTTP 429/5xx/timeouts |
-| **Backend & Validation** | FastAPI, Uvicorn, Pydantic | Typed REST endpoints, strict request validation, sanitized error responses, and static UI serving |
+| **Frontend** | React, TypeScript, Vite, Tailwind CSS, shadcn/ui patterns, Recharts, Lucide, React Router, TanStack Query | Dark-rail + light-canvas B2B analytics UI across 7 pages (`Dashboard`, `Job Discovery`, `Market Intelligence`, `Salary Insights`, `AI Market Report`, `Saved Searches`, `Settings`) |
+| **Backend & Validation** | FastAPI, Uvicorn, Pydantic, `psycopg` | Typed REST endpoints, strict request validation, sanitized error responses, PostgreSQL (`DATABASE_URL`) or SQLite persistence, and SPA serving |
 | **CLI & Formatting** | Rich, `argparse`, custom `BriefFormatter` | Interactive terminal runner, sample exporter, structured JSON + Markdown rendering |
-| **Quality & CI** | `pytest`, `ruff`, Docker, GitHub Actions | Offline mocked test suite (`29` tests), marked live integration tests (`3` tests), automated lint/test CI |
+| **Quality & CI** | `pytest`, `ruff`, Docker, GitHub Actions | Offline mocked test suite (`32` tests), marked live integration tests (`3` tests), automated lint/test CI |
 
 ---
 
@@ -71,23 +72,23 @@ flowchart TD
 
 ---
 
-## 5. LangGraph Node Descriptions (`src/talentiq/graph/nodes/`)
+## 5. LangGraph Node Descriptions (`backend/src/talentiq/graph/nodes/`)
 
 | Graph Node | OOP Class | File | Execution Mode | Responsibility |
 | :--- | :--- | :--- | :--- | :--- |
-| `intake_request` | `IntakeRequestNode` | [`intake_request.py`](src/talentiq/graph/nodes/intake_request.py) | Deterministic Python | Loads saved user currency & work mode from `PersistentPreferencesStore` |
-| `assess_request` | `AssessRequestNode` | [`assess_request.py`](src/talentiq/graph/nodes/assess_request.py) | LLM (`LLMGateway.structured`) | Evaluates clarity into `ClarificationAssessment` with fallback pause on LLM failure |
-| `clarify_with_user` | `ClarifyWithUserNode` | [`clarify_with_user.py`](src/talentiq/graph/nodes/clarify_with_user.py) | Deterministic Python (HITL #1) | Pauses via `interrupt()`, normalizes user answers, logs vague answers |
-| `plan_search` | `PlanSearchNode` | [`plan_search.py`](src/talentiq/graph/nodes/plan_search.py) | LLM (`LLMGateway.structured`) | Generates typed `SearchPlan` and applies user currency overrides |
-| `approve_plan` | `ApprovePlanNode` | [`approve_plan.py`](src/talentiq/graph/nodes/approve_plan.py) | Deterministic Python (HITL #2) | Optional pre-fetch pause supporting approval, edits, or rejection (`approved: false`) |
-| `fetch_postings` | `FetchPostingsNode` | [`fetch_postings.py`](src/talentiq/graph/nodes/fetch_postings.py) | LLM + `@tool` (`AdzunaClient`) | Binds `search_jobs` via `with_tools()`, guards args, deduplicates via `PostingDeduplicator` |
-| `broaden_search` | `BroadenSearchNode` | [`broaden_search.py`](src/talentiq/graph/nodes/broaden_search.py) | LLM (`LLMGateway.structured`) | Relaxes title variants, lookback window, and geography (max 2 retries) |
-| `prepare_analysis` | `PrepareAnalysisNode` | [`prepare_analysis.py`](src/talentiq/graph/nodes/prepare_analysis.py) | Deterministic Python | Logs limited-supply assumption when 2 retries finish below threshold |
-| `analyse_batch` | `AnalyseBatchNode` | [`analyse_batch.py`](src/talentiq/graph/nodes/analyse_batch.py) | LLM (`LLMGateway.structured`) | Parallel `Send()` worker (`<=40`/batch) isolating failures cleanly via `api_errors` |
-| `merge_and_compute` | `MergeAndComputeNode` | [`merge_and_compute.py`](src/talentiq/graph/nodes/merge_and_compute.py) | Deterministic Python | Runs `MarketAggregator` & `SalaryAnalyzer` (IQR, experience segments, FX/period math) |
-| `write_brief` | `WriteBriefNode` | [`write_brief.py`](src/talentiq/graph/nodes/write_brief.py) | LLM (`LLMGateway.structured`) | Synthesizes `BriefNarrative`, clamps confidence/counts, provides non-fabricated fallback |
-| `save_preferences` | `SavePreferencesNode` | [`save_preferences.py`](src/talentiq/graph/nodes/save_preferences.py) | Deterministic Python | Writes resolved `currency` & `work_mode` to `LangGraph Store` |
-| `render_outputs` | `RenderOutputsNode` | [`render_outputs.py`](src/talentiq/graph/nodes/render_outputs.py) | Deterministic Python | Renders validated `MarketBrief` + `DataProvenance` to Markdown via `BriefFormatter` |
+| `intake_request` | `IntakeRequestNode` | [`intake_request.py`](backend/src/talentiq/graph/nodes/intake_request.py) | Deterministic Python | Loads saved user currency & work mode from `PersistentPreferencesStore` |
+| `assess_request` | `AssessRequestNode` | [`assess_request.py`](backend/src/talentiq/graph/nodes/assess_request.py) | LLM (`LLMGateway.structured`) | Evaluates clarity into `ClarificationAssessment` with fallback pause on LLM failure |
+| `clarify_with_user` | `ClarifyWithUserNode` | [`clarify_with_user.py`](backend/src/talentiq/graph/nodes/clarify_with_user.py) | Deterministic Python (HITL #1) | Pauses via `interrupt()`, normalizes user answers, logs vague answers |
+| `plan_search` | `PlanSearchNode` | [`plan_search.py`](backend/src/talentiq/graph/nodes/plan_search.py) | LLM (`LLMGateway.structured`) | Generates typed `SearchPlan` and applies user currency overrides |
+| `approve_plan` | `ApprovePlanNode` | [`approve_plan.py`](backend/src/talentiq/graph/nodes/approve_plan.py) | Deterministic Python (HITL #2) | Optional pre-fetch pause supporting approval, edits, or rejection (`approved: false`) |
+| `fetch_postings` | `FetchPostingsNode` | [`fetch_postings.py`](backend/src/talentiq/graph/nodes/fetch_postings.py) | LLM + `@tool` (`AdzunaClient`) | Binds `search_jobs` via `with_tools()`, guards args, deduplicates via `PostingDeduplicator` |
+| `broaden_search` | `BroadenSearchNode` | [`broaden_search.py`](backend/src/talentiq/graph/nodes/broaden_search.py) | LLM (`LLMGateway.structured`) | Relaxes title variants, lookback window, and geography (max 2 retries) |
+| `prepare_analysis` | `PrepareAnalysisNode` | [`prepare_analysis.py`](backend/src/talentiq/graph/nodes/prepare_analysis.py) | Deterministic Python | Logs limited-supply assumption when 2 retries finish below threshold |
+| `analyse_batch` | `AnalyseBatchNode` | [`analyse_batch.py`](backend/src/talentiq/graph/nodes/analyse_batch.py) | LLM (`LLMGateway.structured`) | Parallel `Send()` worker (`<=40`/batch) isolating failures cleanly via `api_errors` |
+| `merge_and_compute` | `MergeAndComputeNode` | [`merge_and_compute.py`](backend/src/talentiq/graph/nodes/merge_and_compute.py) | Deterministic Python | Runs `MarketAggregator` & `SalaryAnalyzer` (IQR, experience segments, FX/period math) |
+| `write_brief` | `WriteBriefNode` | [`write_brief.py`](backend/src/talentiq/graph/nodes/write_brief.py) | LLM (`LLMGateway.structured`) | Synthesizes `BriefNarrative`, clamps confidence/counts, provides non-fabricated fallback |
+| `save_preferences` | `SavePreferencesNode` | [`save_preferences.py`](backend/src/talentiq/graph/nodes/save_preferences.py) | Deterministic Python | Writes resolved `currency` & `work_mode` to `LangGraph Store` |
+| `render_outputs` | `RenderOutputsNode` | [`render_outputs.py`](backend/src/talentiq/graph/nodes/render_outputs.py) | Deterministic Python | Renders validated `MarketBrief` + `DataProvenance` to Markdown via `BriefFormatter` |
 
 ### Confidence Tag Thresholds
 
@@ -99,16 +100,22 @@ flowchart TD
 
 ---
 
-## 6. API Documentation (`src/talentiq/web/app.py`)
+## 6. API Documentation (`backend/src/talentiq/web/app.py`)
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/` | Serves the minimal prototype demo UI (`src/talentiq/web/static/index.html`) |
-| `GET` | `/api/health` | Liveness check (`{"status": "ok"}`) |
-| `GET` | `/api/preferences/{user_id}` | Reads saved `LangGraph Store` defaults for a validated `user_id` |
-| `POST` | `/api/runs` | Starts a new graph thread; returns `interrupted` or `completed` |
+| `GET` | `/` | Serves the built React app (`frontend/dist/index.html`) or static fallback UI |
+| `GET` | `/api/health` | Liveness check plus supported Adzuna country codes & currency map |
+| `GET` | `/api/runs` | Lists persisted run history summaries (`user_id`, `limit`) |
+| `POST` | `/api/runs` | Starts a new graph thread; returns `interrupted` or `completed` (`brief`, `markdown`, `postings`) |
 | `GET` | `/api/runs/{thread_id}` | Inspects thread state (`404` if not found) |
 | `POST` | `/api/runs/{thread_id}/resume` | Resumes a paused HITL thread with `Command(resume=payload)` |
+| `GET` | `/api/preferences/{user_id}` | Reads saved `LangGraph Store` defaults for a validated `user_id` |
+| `PUT` | `/api/preferences/{user_id}` | Updates saved user preferences (`preferred_currency`, `default_country_code`, work mode, target count) |
+| `GET` | `/api/jobs/search` | Direct deduplicated live Adzuna job search for the Job Discovery page |
+| `GET` / `POST` / `DELETE` | `/api/saved-jobs/{user_id}` | Reads, bookmarks, or removes saved postings (`SavedPosting`, preserving `experience_level` & `skills`) in SQLite |
+
+Persistence splits LangGraph thread checkpoints (`data/talentiq.db`) from workspace run history and saved jobs (`data/workspace.db`) using WAL mode, `busy_timeout=10000`, and automatic `PRAGMA quick_check` backup/recovery via `open_healthy_sqlite()`.
 
 **Example `POST /api/runs` Request:**
 
@@ -125,9 +132,10 @@ flowchart TD
 
 ## 7. Environment Setup
 
-Copy `.env.example` to `.env` (`.env` is gitignored and must never be committed):
+Inside `backend/`, copy `.env.example` to `.env` (`.env` is gitignored and must never be committed):
 
 ```bash
+cd backend
 cp .env.example .env
 ```
 
@@ -152,71 +160,82 @@ TALENTIQ_LOG_JSON=false
 
 ## 8. Installation Instructions
 
-Prerequisites: **Python 3.11–3.13** and [`uv`](https://docs.astral.sh/uv/) (recommended) or `pip`.
+Prerequisites: **Python 3.11–3.13**, **Node.js 20+**, and [`uv`](https://docs.astral.sh/uv/) (recommended) or `pip`.
 
 ```bash
 git clone https://github.com/NISHAKAR06/talentiq-agent.git
 cd talentiq-agent
 
-# Option A: uv (recommended — installs runtime + dev dependencies)
+# 1. Backend setup (recommended: uv)
+cd backend
 uv sync
 
-# Option B: standard pip
+# Option B for backend: standard pip
 python -m venv .venv
 pip install -r requirements.txt
 pip install -e .
+
+# 2. Frontend setup (React + Vite + Tailwind)
+cd ../frontend
+npm install
 ```
 
 ---
 
 ## 9. Running Locally
 
-### Interactive CLI
+### Backend API Server
 
 ```bash
-# Clear request (skips clarifying pause)
-uv run talentiq "Data Analyst, Bangalore"
-
-# Ambiguous request (triggers Step 2 HITL clarification pause)
-uv run talentiq "Engineer, Texas"
-
-# Optional pre-fetch approval/edit/rejection pause + currency + export
-uv run talentiq "Engineer, Texas" --approve-plan --currency USD --work-mode hybrid --output-dir samples/my_run
-```
-
-### FastAPI Server & Minimal Prototype Web UI
-
-```bash
+cd backend
 uv run uvicorn talentiq.web.app:app --reload --port 8000
 ```
 
-Open `http://127.0.0.1:8000` in your browser. The prototype demo UI supports quick-example chips, inline handling of both LangGraph `interrupt()` pauses (clarification + plan approval/edit/rejection), workspace profile defaults backed by `LangGraph Store`, and `.md`/`.json` brief exports.
+### React Frontend (Dev Mode with `/api` Proxy)
+
+```bash
+cd frontend
+npm run dev
+```
+
+Open `http://localhost:5173` during development (Vite proxies `/api` to `http://127.0.0.1:8000`), or run `npm run build` in `frontend/` and open `http://127.0.0.1:8000` directly from FastAPI. The application provides 7 pages: **Dashboard**, **Job Discovery**, **Market Intelligence**, **Salary Insights**, **AI Market Report**, **Saved Searches**, and **Settings**, plus inline HITL clarification and search-plan approval/edit/rejection controls.
+
+### Interactive CLI
+
+```bash
+cd backend
+uv run talentiq "Data Analyst, Bangalore"
+uv run talentiq "Engineer, Texas" --approve-plan --currency USD --work-mode hybrid --output-dir ../samples/my_run
+```
 
 ---
 
 ## 10. Running Tests & Linting
 
-By default, `pytest` runs only the **offline** mocked suite (`addopts = "-m 'not live'"` in `pyproject.toml`) so CI and local reviewers need zero external API keys:
+By default, `pytest` runs only the **offline** mocked suite (`addopts = "-m 'not live'"` in `backend/pyproject.toml`) so CI and local reviewers need zero external API keys:
 
 ```bash
-# Offline unit, security, resilience, and workflow test suite (29 tests)
-uv run pytest -v
-
-# Lint checks via Ruff
+# Backend offline unit, validation, resilience, and workflow test suite (32 tests) + Ruff lint
+cd backend
 uv run ruff check src tests
+uv run pytest -v
 
 # Live Gemini + Adzuna integration tests (requires real .env keys)
 uv run pytest -v -m live
+
+# Frontend TypeScript check + production Vite build
+cd ../frontend
+npm run build
 ```
 
 | Test Suite | Scope |
 | :--- | :--- |
-| [`tests/test_api_security.py`](tests/test_api_security.py) | `422` payload validation (`extra="forbid"`, currency, `user_id`, request length), `404` missing threads, sanitized `500` error masking, `SecretRedactingFilter` |
-| [`tests/test_workflow_offline.py`](tests/test_workflow_offline.py) | Offline mocked end-to-end LangGraph runs: clear flow + `Send()` partial failure isolation, HITL clarify + plan edit, HITL plan rejection short-circuit, API/LLM fallback state preservation, non-empty structured validator |
-| [`tests/test_api_resilience.py`](tests/test_api_resilience.py) | Adzuna 429 retries, timeouts, malformed postings/JSON skipped cleanly, `WriteBriefNode.calibrate_insights()` zero-evidence regression suite, `>200`-posting aggregation, vague answers |
-| [`tests/test_salary_and_dedupe.py`](tests/test_salary_and_dedupe.py) | 3-key deduplication, hourly/monthly/zero-bound math, predicted-salary exclusion, `<5` sample validation, experience segmentation, configurable FX overrides, once-per-posting skill merging |
-| [`tests/test_graph_routing.py`](tests/test_graph_routing.py) | All conditional edges (including `route_after_approve`), `>200` `Send()` batching, `0`-posting route, `PersistentPreferencesStore` persistence |
-| [`tests/test_live_integration.py`](tests/test_live_integration.py) | Offline FastAPI health/UI check + `3` `@pytest.mark.live` real Gemini/Adzuna runs |
+| [`backend/tests/test_api_security.py`](backend/tests/test_api_security.py) | `422` payload validation (`extra="forbid"`, currency, `user_id`, request length), `PUT /api/preferences`, `/api/runs` history, `/api/saved-jobs` (`SavedPosting` `experience_level`/`skills`), `404` missing API routes/threads, SPA fallback, sanitized `500` error masking, `SecretRedactingFilter` |
+| [`backend/tests/test_workflow_offline.py`](backend/tests/test_workflow_offline.py) | Offline mocked end-to-end LangGraph runs: clear flow + `Send()` partial failure isolation, HITL clarify + plan edit, HITL plan rejection short-circuit, API/LLM fallback state preservation, non-empty structured validator |
+| [`backend/tests/test_api_resilience.py`](backend/tests/test_api_resilience.py) | Adzuna 429 retries, timeouts, malformed postings/JSON skipped cleanly, `WriteBriefNode.calibrate_insights()` zero-evidence regression suite, `>200`-posting aggregation, vague answers |
+| [`backend/tests/test_salary_and_dedupe.py`](backend/tests/test_salary_and_dedupe.py) | 3-key deduplication, hourly/monthly/zero-bound math, predicted-salary exclusion, `<5` sample validation, experience segmentation, configurable FX overrides, once-per-posting skill merging |
+| [`backend/tests/test_graph_routing.py`](backend/tests/test_graph_routing.py) | All conditional edges (including `route_after_approve`), `>200` `Send()` batching, `0`-posting route, `PersistentPreferencesStore` roundtrip, `open_healthy_sqlite()` corrupt-DB recovery |
+| [`backend/tests/test_live_integration.py`](backend/tests/test_live_integration.py) | Offline FastAPI health/UI check + `3` `@pytest.mark.live` real Gemini/Adzuna runs |
 
 ---
 
@@ -227,13 +246,25 @@ uv run pytest -v -m live
 - **Secret Hygiene & Sanitized Errors**: Secrets live only in gitignored `.env`, use `Field(repr=False)` in `Settings`, are scrubbed from logs via `SecretRedactingFilter`, and HTTP `500` handlers return only an opaque `error_id` reference.
 - **Prototype Access Model**: Endpoints currently run without user authentication for straightforward local usage; place behind an authenticating reverse proxy or add token/OAuth middleware before exposing publicly.
 
+### Vercel (Separate Backend & Frontend Projects)
+
+You can deploy `backend/` and `frontend/` as two independent Vercel projects from this repository:
+
+1. **Backend Project (`Root Directory = backend`):**
+   - Uses [`backend/api/index.py`](backend/api/index.py), [`backend/vercel.json`](backend/vercel.json) (`maxDuration: 60` + catch-all rewrite), [`backend/.vercelignore`](backend/.vercelignore), and [`backend/requirements.txt`](backend/requirements.txt).
+   - Set environment variables in Vercel: `GEMINI_API_KEY`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, and `DATABASE_URL` (for persistent **Neon** / **Supabase PostgreSQL** storage across serverless cold starts), plus optional `TALENTIQ_CORS_ORIGINS` for custom domains (`*.vercel.app` origins are matched automatically).
+   - When `DATABASE_URL` is configured, `PostgresSaver`, `PostgresStore`, `RunHistoryStore`, and `SavedJobStore` all persist to PostgreSQL over a shared `psycopg_pool` (`prepare_threshold=0` for Neon PgBouncer poolers). If `DATABASE_URL` is omitted on Vercel, `Settings` falls back to ephemeral `/tmp/talentiq_data/talentiq.db`.
+2. **Frontend Project (`Root Directory = frontend`):**
+   - Uses [`frontend/vercel.json`](frontend/vercel.json) (Vite build + SPA client-side routing rewrite) and [`frontend/.env.example`](frontend/.env.example).
+   - Set `VITE_API_BASE_URL` in Vercel to your deployed backend URL (for example `https://talentiq-backend.vercel.app`, no trailing slash) before building.
+
 ### Docker
 
 Build and run with your `.env` file:
 
 ```bash
-docker build -t talentiq-agent:latest .
-docker run --rm -p 8000:8000 --env-file .env -v talentiq_data:/app/data talentiq-agent:latest
+docker build -t talentiq-agent:latest ./backend
+docker run --rm -p 8000:8000 --env-file backend/.env -v talentiq_data:/app/data talentiq-agent:latest
 ```
 
 The container runs under a non-root `talentiq` user, persists SQLite checkpoints and preferences under `/app/data`, and includes a `HEALTHCHECK` against `/api/health`.
@@ -244,97 +275,63 @@ The container runs under a non-root `talentiq` user, persists SQLite checkpoints
 
 ---
 
-## 13. Project Structure
+## 12. Project Structure
 
 ```text
 talentiq-agent/
-├── .dockerignore
-├── .env.example                          # Environment variable template (Gemini, Adzuna, Auth, FX)
-├── .github/workflows/ci.yml              # Automated Ruff lint + offline pytest workflow
-├── .gitignore                            # Excludes .env, .venv/, data/, *.db, *.pdf, local notes
-├── Dockerfile                            # Non-root Python 3.12-slim container with healthcheck
-├── pyproject.toml                        # Dependencies, CLI scripts, pytest markers, Ruff config
-├── requirements.txt                      # Pinned runtime dependencies for pip/Docker users
-├── uv.lock                               # Locked dependency graph for uv
+├── .github/workflows/ci.yml              # Automated backend Ruff/pytest + frontend build CI
+├── .gitignore                            # Excludes .env, .venv/, node_modules/, dist/, data/, *.db, *.pdf
 ├── README.md                             # Project documentation
 ├── WRITEUP.md                            # Comprehensive engineering write-up
 ├── docs/
 │   └── writeup.md                        # Concise 1-page architecture, HITL & failure modes note
 ├── samples/
-│   ├── clear_data_analyst_bangalore/     # Sample run ("Data Analyst, Bangalore")
-│   │   ├── brief.json
-│   │   ├── brief.md
-│   │   └── transcript.md
-│   └── ambiguous_engineer_texas/         # Sample run ("Engineer, Texas")
-│       ├── brief.json
-│       ├── brief.md
-│       └── transcript.md
-├── src/talentiq/
-│   ├── __init__.py
-│   ├── core/
-│   │   ├── __init__.py
-│   │   ├── config.py                     # Settings, FX/country maps, LLMGateway (retry + fallback)
-│   │   ├── logging.py                    # Structured logging + SecretRedactingFilter
-│   │   ├── schemas.py                    # Pydantic schemas (MarketBrief, SalarySummary, DataProvenance)
-│   │   ├── state.py                      # TalentIQState & BatchWorkerState
-│   │   └── store.py                      # PersistentPreferencesStore (LangGraph BaseStore)
-│   ├── services/
-│   │   ├── __init__.py
-│   │   ├── adzuna_client.py              # AdzunaClient & @tool search_jobs with resilient validation
-│   │   ├── deduper.py                    # PostingDeduplicator (ID / canonical URL / fingerprint)
-│   │   ├── salary_analyzer.py            # SalaryAnalyzer (period, FX, sample validation, segmentation)
-│   │   └── market_aggregator.py          # MarketAggregator (batch merge, skill aliases, confidence rules)
-│   ├── prompts/
-│   │   ├── __init__.py
-│   │   └── templates.py                  # PromptTemplates for LLM-powered nodes
-│   ├── graph/
-│   │   ├── __init__.py
-│   │   ├── router.py                     # GraphRouter (conditional edges & Send() batch dispatcher)
-│   │   ├── workflow.py                   # TalentIQWorkflow (SqliteSaver + Store + shutdown cleanup)
-│   │   └── nodes/                        # 13 modular BaseNode classes (7 deterministic + 6 LLM)
-│   │       ├── __init__.py
-│   │       ├── base.py
-│   │       ├── intake_request.py
-│   │       ├── assess_request.py
-│   │       ├── clarify_with_user.py
-│   │       ├── plan_search.py
-│   │       ├── approve_plan.py
-│   │       ├── fetch_postings.py
-│   │       ├── broaden_search.py
-│   │       ├── prepare_analysis.py
-│   │       ├── analyse_batch.py
-│   │       ├── merge_and_compute.py
-│   │       ├── write_brief.py
-│   │       ├── save_preferences.py
-│   │       └── render_outputs.py
-│   ├── formatters/
-│   │   ├── __init__.py
-│   │   └── markdown.py                   # BriefFormatter (MarketBrief -> Markdown + DataProvenance)
-│   ├── cli/
-│   │   ├── __init__.py
-│   │   └── runner.py                     # TalentIQCLI interactive runner (clarify + approve/edit/reject)
-│   └── web/
-│       ├── __init__.py
-│       ├── app.py                        # TalentIQWebServer (FastAPI routes + LangGraph lifecycle)
-│       └── static/
-│           └── index.html                # Minimal prototype demo UI
-└── tests/
-    ├── test_api_resilience.py
-    ├── test_api_security.py
-    ├── test_graph_routing.py
-    ├── test_live_integration.py
-    ├── test_salary_and_dedupe.py
-    └── test_workflow_offline.py
+│   ├── clear_data_analyst_bangalore/
+│   └── ambiguous_engineer_texas/
+├── backend/
+│   ├── .dockerignore
+│   ├── .env.example                      # Environment variable template
+│   ├── .vercelignore                     # Excludes local .venv, caches, and SQLite data on Vercel
+│   ├── Dockerfile                        # Non-root Python 3.12-slim backend container
+│   ├── api/
+│   │   └── index.py                      # Vercel Python serverless FastAPI entrypoint
+│   ├── vercel.json                       # Vercel backend routing and maxDuration settings
+│   ├── pyproject.toml                    # Backend dependencies, CLI scripts, pytest markers, Ruff
+│   ├── requirements.txt                  # Pinned runtime dependencies
+│   ├── uv.lock                           # Locked backend dependency graph
+│   ├── src/talentiq/
+│   │   ├── core/                         # config, logging, schemas, state, Store/SQLite stores
+│   │   ├── services/                     # AdzunaClient, PostingDeduplicator, SalaryAnalyzer, MarketAggregator
+│   │   ├── prompts/                      # PromptTemplates
+│   │   ├── graph/                        # GraphRouter, TalentIQWorkflow, 13 modular node files
+│   │   ├── formatters/                   # BriefFormatter
+│   │   ├── cli/                          # TalentIQCLI
+│   │   └── web/                          # TalentIQWebServer (FastAPI REST API + SPA fallback)
+│   └── tests/                            # Offline unit, resilience, routing, validation & marked live tests
+└── frontend/
+    ├── .env.example                      # Optional VITE_API_BASE_URL for separate frontend deploys
+    ├── vercel.json                       # Vercel Vite SPA rewrite & build configuration
+    ├── index.html                        # Inter + JetBrains Mono fonts, TalentIQ metadata
+    ├── package.json                      # React 18, TypeScript, Vite, Tailwind, Recharts, Router, TanStack Query
+    ├── tailwind.config.ts                # Sardine/Linear/Stripe-inspired tokens
+    ├── tsconfig.json
+    ├── vite.config.ts                    # Dev proxy for /api -> http://127.0.0.1:8000
+    └── src/
+        ├── types/api.ts                  # Typed contracts matching FastAPI/Pydantic schemas
+        ├── lib/                          # API client + currency/date/export utilities
+        ├── context/WorkspaceContext.tsx  # Shared run state, preferences & HITL resume orchestration
+        ├── components/                   # Reusable UI primitives, AppLayout, InterruptPanel, NewRunModal
+        └── pages/                        # Dashboard, JobDiscovery, MarketIntelligence, SalaryInsights, AiMarketReport, SavedSearches, Settings
 ```
 
 ---
 
-## 14. Known Limitations
+## 13. Known Limitations
 
 - **Snippet-Truncated Job Descriptions**: Adzuna search responses return truncated descriptions (~500 characters), which can undercount skills listed later in full job descriptions.
 - **Pay Disclosure Bias**: Compensation percentiles exclude Adzuna-predicted salaries (`RawPosting.salary_is_predicted = True`) and non-positive (`<= 0`) bounds; disclosed counts `< 5` are marked `sample_size_status = "insufficient"` and flagged as directional only.
 - **Static FX Reference Default & Heuristic Annualization**: Unless `TALENTIQ_FX_RATES` is configured, cross-currency normalization uses `DEFAULT_USD_EXCHANGE_RATES`, and `SalaryAnalyzer._annualize_value()` uses numeric cutoff heuristics (day-rate contractor pay can be misclassified).
 - **Pre-Relevance Raw Volume Gate**: `GraphRouter.route_after_fetch()` checks deduplicated raw count (`< min(15, target_postings)`) before `AnalyseBatchNode` runs LLM relevance screening, so `>= 15` noisy raw postings do not trigger `broaden_search`.
-- **Single-Instance SQLite Storage**: `SqliteSaver` and `PersistentPreferencesStore` target single-node deployments; horizontal multi-replica scaling requires external Postgres/Redis backing stores.
+- **SQLite Default Without `DATABASE_URL`**: When `DATABASE_URL` is unset, `SqliteSaver` and `PersistentPreferencesStore` target single-node deployments (and `/tmp` on Vercel); production multi-replica or serverless deployments should configure PostgreSQL (`DATABASE_URL`).
 - **Synchronous Web Execution**: `POST /api/runs` and `POST /api/runs/{thread_id}/resume` wait for `graph.invoke(...)` rather than streaming node-by-node updates over SSE.
 - **Supported Adzuna Markets & Free-Tier Gemini Quotas**: Searches support the 19 configured country codes in `COUNTRY_CURRENCY`, and parallel `Send()` bursts remain subject to upstream Gemini/Adzuna rate limits.
