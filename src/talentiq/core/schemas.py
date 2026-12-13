@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 ConfidenceLevel = Literal["High", "Medium", "Low"]
 HiringOutlookLabel = Literal["Favourable", "Competitive", "Hard to fill"]
@@ -59,6 +59,20 @@ class ClarificationAssessment(BaseModel):
     reasoning: str = Field(description="Brief justification for why the request is clear or ambiguous.")
 
 
+    @field_validator("country_code")
+    @classmethod
+    def _normalize_country(cls, v: str) -> str:
+        return (v or "us").strip().lower()[:2]
+
+    @field_validator("currency")
+    @classmethod
+    def _normalize_currency(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip().upper()
+        return cleaned if cleaned else None
+
+
 class SearchPlan(BaseModel):
     """Structured search strategy used by the tool-calling fetch node."""
 
@@ -79,6 +93,19 @@ class SearchPlan(BaseModel):
     target_postings: int = Field(default=60, ge=15, le=250, description="Target number of postings to gather.")
     rationale: str = Field(description="Short explanation of the search plan.")
 
+    @field_validator("country_code")
+    @classmethod
+    def _normalize_plan_country(cls, v: str) -> str:
+        return (v or "us").strip().lower()[:2]
+
+    @field_validator("currency")
+    @classmethod
+    def _normalize_plan_currency(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip().upper()
+        return cleaned if cleaned else None
+
 
 class PostingAnnotation(BaseModel):
     """Per-posting LLM extraction produced during parallel batch analysis."""
@@ -98,6 +125,16 @@ class BatchAnalysisOutput(BaseModel):
     annotations: list[PostingAnnotation] = Field(default_factory=list)
 
 
+class ExperienceSalarySegment(BaseModel):
+    """Deterministic compensation statistics segmented by experience level from posting titles."""
+
+    level: Literal["Entry / Junior", "Mid-Level", "Senior / Lead", "Unspecified"]
+    disclosed_count: int = Field(ge=0)
+    median_pay: Optional[float] = None
+    p25_pay: Optional[float] = None
+    p75_pay: Optional[float] = None
+
+
 class SalarySummary(BaseModel):
     """Deterministic compensation statistics computed in one currency and annual period."""
 
@@ -106,12 +143,15 @@ class SalarySummary(BaseModel):
     disclosed_count: int = Field(ge=0)
     total_relevant_count: int = Field(ge=0)
     disclosure_rate_pct: float = Field(ge=0.0, le=100.0)
+    sample_size_status: Literal["none", "insufficient", "moderate", "sufficient"] = "none"
+    fx_rate_source: Literal["static_reference", "env_configured"] = "static_reference"
     min_pay: Optional[float] = None
     p25_pay: Optional[float] = None
     median_pay: Optional[float] = None
     p75_pay: Optional[float] = None
     max_pay: Optional[float] = None
     predicted_excluded_count: int = Field(default=0, ge=0)
+    experience_segments: list[ExperienceSalarySegment] = Field(default_factory=list)
 
 
 class EmployerCount(BaseModel):
@@ -202,6 +242,26 @@ class BriefNarrative(BaseModel):
     hiring_outlook: HiringOutlook
 
 
+class DataProvenance(BaseModel):
+    """Explicit separation between retrieved source data, computed stats, and AI synthesis."""
+
+    retrieved_data: list[str] = Field(
+        default_factory=lambda: [
+            "Adzuna Jobs API raw job postings (`metrics.raw_postings_fetched`, `metrics.deduped_postings_count`, `metrics.total_api_reported_openings`)."
+        ]
+    )
+    calculated_statistics: list[str] = Field(
+        default_factory=lambda: [
+            "Deterministic Python calculations via `PostingDeduplicator`, `SalaryAnalyzer`, and `MarketAggregator` (`metrics.salary`, `metrics.top_skills`, `metrics.top_employers`, `metrics.recency`, and confidence caps)."
+        ]
+    )
+    ai_interpretation: list[str] = Field(
+        default_factory=lambda: [
+            "Gemini structured synthesis (`summary`, `insights`, `recommendations`, `hiring_outlook`) constrained to computed metrics."
+        ]
+    )
+
+
 class MarketBrief(BaseModel):
     """Complete structured Market Brief output (JSON & rendered to Markdown)."""
 
@@ -216,4 +276,5 @@ class MarketBrief(BaseModel):
     recommendations: Recommendation
     hiring_outlook: HiringOutlook
     run_notes: RunNotes
+    provenance: DataProvenance = Field(default_factory=DataProvenance)
 

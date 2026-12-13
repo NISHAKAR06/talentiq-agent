@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any
 
 import httpx
@@ -21,6 +22,43 @@ class AdzunaTransientError(RuntimeError):
     """Raised on transient HTTP 429/5xx or network timeout so tenacity retries cleanly."""
 
 
+def _safe_float(value: Any) -> float | None:
+    """Safely parse a finite non-boolean numeric value, returning None if malformed."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        num = float(value)
+    elif isinstance(value, str):
+        cleaned = value.strip().replace(",", "")
+        if not cleaned:
+            return None
+        try:
+            num = float(cleaned)
+        except ValueError:
+            return None
+    else:
+        return None
+
+    if not math.isfinite(num):
+        return None
+    return num
+
+
+def _safe_int(value: Any, default: int = 0) -> int:
+    """Safely parse a non-boolean integer, returning default on malformed input."""
+    parsed = _safe_float(value)
+    if parsed is None:
+        return default
+    return int(parsed)
+
+
+def _safe_str(value: Any, default: str = "") -> str:
+    """Safely coerce optional scalar values to a trimmed string."""
+    if value is None or isinstance(value, (dict, list, tuple)):
+        return default
+    return str(value).strip()
+
+
 class AdzunaClient:
     """HTTP client and normalizer for live Adzuna job postings."""
 
@@ -34,43 +72,80 @@ class AdzunaClient:
 
     @staticmethod
     def normalize_posting(raw: dict[str, Any], country: str) -> RawPosting:
-        """Convert a raw Adzuna JSON item into a typed RawPosting."""
-        country_lower = (country or "us").lower()
+        """Convert a raw Adzuna JSON item into a typed RawPosting, handling messy fields safely."""
+        if not isinstance(raw, dict):
+            raise ValueError("Posting record must be a JSON object.")
+
+        country_lower = (_safe_str(country, "us") or "us").lower()
         currency = COUNTRY_CURRENCY.get(country_lower, "USD")
 
-        company_obj = raw.get("company") or {}
-        company_name = (company_obj.get("display_name") or "").strip() or "Undisclosed Employer"
+        pid = _safe_str(raw.get("id"))
+        raw_title = _safe_str(raw.get("title"))
+        if not pid and not raw_title:
+            raise ValueError("Posting record is missing both 'id' and 'title'.")
 
-        loc_obj = raw.get("location") or {}
-        location_name = (loc_obj.get("display_name") or "").strip() or country_lower.upper()
-        location_area = [str(item) for item in (loc_obj.get("area") or []) if item]
+        company_obj = raw.get("company")
+        if isinstance(company_obj, dict):
+            company_name = _safe_str(company_obj.get("display_name")) or "Undisclosed Employer"
+        elif isinstance(company_obj, str):
+            company_name = company_obj.strip() or "Undisclosed Employer"
+        else:
+            company_name = "Undisclosed Employer"
 
-        cat_obj = raw.get("category") or {}
-        category_label = (cat_obj.get("label") or "").strip() or None
+        loc_obj = raw.get("location")
+        if isinstance(loc_obj, dict):
+            location_name = _safe_str(loc_obj.get("display_name")) or country_lower.upper()
+            raw_area = loc_obj.get("area")
+            location_area = (
+                [_safe_str(item) for item in raw_area if _safe_str(item)]
+                if isinstance(raw_area, (list, tuple))
+                else []
+            )
+        elif isinstance(loc_obj, str):
+            location_name = loc_obj.strip() or country_lower.upper()
+            location_area = []
+        else:
+            location_name = country_lower.upper()
+            location_area = []
+
+        cat_obj = raw.get("category")
+        if isinstance(cat_obj, dict):
+            category_label = _safe_str(cat_obj.get("label")) or None
+        elif isinstance(cat_obj, str):
+            category_label = cat_obj.strip() or None
+        else:
+            category_label = None
 
         raw_predicted = raw.get("salary_is_predicted")
-        is_predicted = str(raw_predicted).strip().lower() in {"1", "true", "yes"}
+        if isinstance(raw_predicted, bool):
+            is_predicted = raw_predicted
+        else:
+            is_predicted = _safe_str(raw_predicted).lower() in {"1", "true", "yes"}
 
-        salary_min = raw.get("salary_min")
-        salary_max = raw.get("salary_max")
+        salary_min = _safe_float(raw.get("salary_min"))
+        salary_max = _safe_float(raw.get("salary_max"))
+        if salary_min is not None and salary_min < 0:
+            salary_min = None
+        if salary_max is not None and salary_max < 0:
+            salary_max = None
 
         return RawPosting(
-            id=str(raw.get("id") or ""),
-            title=(raw.get("title") or "").strip() or "Untitled Role",
+            id=pid or f"anon-{abs(hash((raw_title, company_name, location_name))) % 10_000_000}",
+            title=raw_title or "Untitled Role",
             company=company_name,
             location=location_name,
             location_area=location_area,
             country_code=country_lower,
-            created_at=raw.get("created"),
-            salary_min=float(salary_min) if salary_min is not None else None,
-            salary_max=float(salary_max) if salary_max is not None else None,
+            created_at=_safe_str(raw.get("created")) or None,
+            salary_min=salary_min,
+            salary_max=salary_max,
             salary_is_predicted=is_predicted,
             currency=currency,
-            contract_time=raw.get("contract_time"),
-            contract_type=raw.get("contract_type"),
+            contract_time=_safe_str(raw.get("contract_time")) or None,
+            contract_type=_safe_str(raw.get("contract_type")) or None,
             category=category_label,
-            redirect_url=(raw.get("redirect_url") or "").strip(),
-            description=(raw.get("description") or "").strip(),
+            redirect_url=_safe_str(raw.get("redirect_url")),
+            description=_safe_str(raw.get("description")),
         )
 
     @retry(
@@ -96,7 +171,17 @@ class AdzunaClient:
             raise RuntimeError(
                 f"Adzuna HTTP {response.status_code} on {country}/page={page}: {response.text[:200]}"
             )
-        return response.json()
+
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise RuntimeError(f"Adzuna returned non-JSON response on {country}/page={page}.") from exc
+
+        if not isinstance(payload, dict):
+            raise RuntimeError(
+                f"Unexpected Adzuna response shape ({type(payload).__name__}) on {country}/page={page}."
+            )
+        return payload
 
     def fetch_postings(
         self,
@@ -115,12 +200,24 @@ class AdzunaClient:
                 "error": f"Unsupported Adzuna country code '{country_code}'. Supported: {', '.join(sorted(COUNTRY_CURRENCY))}",
                 "total_available": 0,
                 "postings": [],
+                "skipped_malformed": 0,
+            }
+
+        try:
+            app_id, app_key = self.settings.require_adzuna_credentials()
+        except ValueError as exc:
+            return {
+                "status": "error",
+                "error": str(exc),
+                "total_available": 0,
+                "postings": [],
+                "skipped_malformed": 0,
             }
 
         params: dict[str, Any] = {
-            "app_id": self.settings.adzuna_app_id,
-            "app_key": self.settings.adzuna_app_key,
-            "what": query.strip(),
+            "app_id": app_id,
+            "app_key": app_key,
+            "what": (query or "").strip(),
             "results_per_page": max(1, min(int(results_per_page), 50)),
             "max_days_old": max(1, min(int(max_days_old), 180)),
             "sort_by": "relevance",
@@ -137,15 +234,42 @@ class AdzunaClient:
                 "error": str(exc),
                 "total_available": 0,
                 "postings": [],
+                "skipped_malformed": 0,
             }
 
-        raw_results = payload.get("results") or []
-        postings = [self.normalize_posting(item, country=country_code) for item in raw_results]
+        raw_results = payload.get("results")
+        if raw_results is None:
+            raw_results = []
+        if not isinstance(raw_results, list):
+            return {
+                "status": "error",
+                "error": f"Unexpected Adzuna 'results' field type ({type(raw_results).__name__}).",
+                "total_available": 0,
+                "postings": [],
+                "skipped_malformed": 0,
+            }
+
+        postings: list[RawPosting] = []
+        skipped_malformed = 0
+        for item in raw_results:
+            try:
+                postings.append(self.normalize_posting(item, country=country_code))
+            except Exception as exc:
+                skipped_malformed += 1
+                logger.warning("Skipped malformed Adzuna posting record: %s", exc)
+
+        total_avail = max(0, _safe_int(payload.get("count"), default=len(postings)))
+        warning_msg = (
+            f"Skipped {skipped_malformed} malformed posting record(s) from Adzuna page {page}."
+            if skipped_malformed
+            else None
+        )
         return {
             "status": "ok",
-            "error": None,
-            "total_available": int(payload.get("count") or len(postings)),
+            "error": warning_msg,
+            "total_available": total_avail,
             "postings": postings,
+            "skipped_malformed": skipped_malformed,
         }
 
     def as_tool(self):
@@ -192,6 +316,7 @@ class AdzunaClient:
                 "page": page,
                 "total_available": result["total_available"],
                 "returned_count": len(postings),
+                "skipped_malformed": result.get("skipped_malformed", 0),
                 "sample_titles": [p.title for p in postings[:5]],
             }
 
@@ -200,4 +325,3 @@ class AdzunaClient:
 
 _default_client = AdzunaClient()
 search_jobs = _default_client.as_tool()
-

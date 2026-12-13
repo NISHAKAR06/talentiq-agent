@@ -4,6 +4,7 @@ from talentiq.core.config import (
     COUNTRY_CURRENCY,
     DEFAULT_BATCH_SIZE,
     DEFAULT_TARGET_POSTINGS,
+    DEFAULT_USD_EXCHANGE_RATES,
     MAX_SEARCH_RETRIES,
     MIN_RELEVANT_POSTINGS,
     USD_EXCHANGE_RATES,
@@ -11,12 +12,15 @@ from talentiq.core.config import (
     Settings,
     get_settings,
 )
+from talentiq.core.logging import configure_logging
 from talentiq.core.schemas import (
     BatchAnalysisOutput,
     BriefNarrative,
     ClarificationAssessment,
     ConfidenceLevel,
+    DataProvenance,
     EmployerCount,
+    ExperienceSalarySegment,
     HiringOutlook,
     HiringOutlookLabel,
     InsightItem,
@@ -35,9 +39,11 @@ from talentiq.core.state import BatchWorkerState, TalentIQState
 from talentiq.core.store import PersistentPreferencesStore
 
 __all__ = [
+    "configure_logging",
     "COUNTRY_CURRENCY",
     "DEFAULT_BATCH_SIZE",
     "DEFAULT_TARGET_POSTINGS",
+    "DEFAULT_USD_EXCHANGE_RATES",
     "MAX_SEARCH_RETRIES",
     "MIN_RELEVANT_POSTINGS",
     "USD_EXCHANGE_RATES",
@@ -48,7 +54,9 @@ __all__ = [
     "BriefNarrative",
     "ClarificationAssessment",
     "ConfidenceLevel",
+    "DataProvenance",
     "EmployerCount",
+    "ExperienceSalarySegment",
     "HiringOutlook",
     "HiringOutlookLabel",
     "InsightItem",
