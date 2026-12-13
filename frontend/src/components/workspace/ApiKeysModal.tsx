@@ -136,7 +136,7 @@ export function ApiKeysModal() {
                 autoComplete="off"
                 value={adzunaId}
                 onChange={(e) => setAdzunaId(e.target.value)}
-                placeholder="e.g. 89ff7974"
+                placeholder="e.g. a1b2c3d4"
               />
             </div>
 

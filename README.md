@@ -297,7 +297,8 @@ talentiq-agent/
 │   ├── writeup.md                        # Comprehensive 22-section engineering write-up
 │   └── writeup.txt                       # Plain-text engineering summary
 ├── samples/
-│   └── ambiguous_engineer_texas/         # Sample CLI output (brief.json, brief.md, transcript.md)
+│   ├── clear_data_analyst_bangalore/     # Clear CLI run (brief.json, brief.md, transcript.md)
+│   └── ambiguous_engineer_texas/         # Ambiguous HITL CLI run (brief.json, brief.md, transcript.md)
 ├── backend/
 │   ├── .dockerignore
 │   ├── .env.example                      # Environment variable template
