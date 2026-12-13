@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
 from functools import lru_cache
 from typing import Any, TypeVar
 
 from langchain_core.runnables import RunnableLambda
 from langchain_google_genai import ChatGoogleGenerativeAI
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
@@ -72,7 +73,11 @@ def _is_placeholder(val: str) -> bool:
 class Settings(BaseSettings):
     """Runtime settings loaded from environment variables or .env."""
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=(".env", "../.env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
     gemini_api_key: str = Field(default="", repr=False)
     gemini_primary_model: str = "gemini-3.5-flash-lite"
@@ -86,6 +91,29 @@ class Settings(BaseSettings):
     talentiq_fx_rates: str = ""
     talentiq_log_level: str = "INFO"
     talentiq_log_json: bool = False
+    talentiq_cors_origins: str = ""
+    talentiq_cors_origin_regex: str = r"^https://[a-zA-Z0-9-]+\.vercel\.app$"
+
+    @model_validator(mode="after")
+    def _adjust_for_serverless_fs(self) -> "Settings":
+        # Vercel serverless deployments mount the app directory read-only; only /tmp is writable.
+        if os.environ.get("VERCEL") and self.talentiq_db_path == "data/talentiq.db":
+            self.talentiq_db_path = "/tmp/talentiq_data/talentiq.db"
+        return self
+
+    def cors_allow_origins(self) -> list[str]:
+        """Return local dev origins merged with any comma-separated TALENTIQ_CORS_ORIGINS."""
+        origins = [
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://localhost:4173",
+            "http://127.0.0.1:4173",
+        ]
+        extra = [o.strip().rstrip("/") for o in (self.talentiq_cors_origins or "").split(",") if o.strip()]
+        for origin in extra:
+            if origin not in origins:
+                origins.append(origin)
+        return origins
 
     def secret_values(self) -> list[str]:
         """Return active secret strings for log redaction."""

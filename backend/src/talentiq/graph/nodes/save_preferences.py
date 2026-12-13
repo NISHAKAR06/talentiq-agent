@@ -20,11 +20,14 @@ class SavePreferencesNode(BaseNode):
         active_store = self.safe_get_store(self._store)
         if active_store is not None:
             user_id = (state.get("user_id") or "default").strip() or "default"
-            prefs: dict[str, Any] = {
-                "preferred_currency": state.get("currency") or "USD",
-            }
+            existing = active_store.get(("preferences", user_id), "defaults")
+            prefs: dict[str, Any] = (
+                dict(existing.value) if existing and isinstance(existing.value, dict) else {}
+            )
+            prefs["preferred_currency"] = state.get("currency") or prefs.get("preferred_currency") or "USD"
             if state.get("work_mode"):
                 prefs["default_work_mode"] = state["work_mode"]
+            if state.get("country_code"):
+                prefs.setdefault("default_country_code", state["country_code"])
             active_store.put(("preferences", user_id), "defaults", prefs)
         return {}
-

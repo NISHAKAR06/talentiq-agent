@@ -36,7 +36,7 @@ from talentiq.core.schemas import (
     SkillCount,
 )
 from talentiq.core.state import BatchWorkerState, TalentIQState
-from talentiq.core.store import PersistentPreferencesStore
+from talentiq.core.store import PersistentPreferencesStore, RunHistoryStore, SavedJobStore
 
 __all__ = [
     "configure_logging",
@@ -73,5 +73,7 @@ __all__ = [
     "BatchWorkerState",
     "TalentIQState",
     "PersistentPreferencesStore",
+    "RunHistoryStore",
+    "SavedJobStore",
 ]
 

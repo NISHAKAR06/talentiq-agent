@@ -8,7 +8,7 @@ WORKDIR /app
 
 RUN addgroup --system talentiq && adduser --system --ingroup talentiq talentiq
 
-COPY requirements.txt pyproject.toml README.md ./
+COPY requirements.txt pyproject.toml ./
 COPY src/ ./src/
 
 RUN pip install --no-cache-dir -r requirements.txt && \

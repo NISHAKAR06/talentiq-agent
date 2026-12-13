@@ -7,7 +7,7 @@ from pathlib import Path
 from langgraph.types import Send
 
 from talentiq.core.schemas import RawPosting, SearchPlan
-from talentiq.core.store import PersistentPreferencesStore
+from talentiq.core.store import PersistentPreferencesStore, open_healthy_sqlite
 from talentiq.graph.router import GraphRouter
 
 
@@ -80,3 +80,15 @@ def test_persistent_store_roundtrip(tmp_path: Path):
     assert loaded is not None
     assert loaded.value["preferred_currency"] == "INR"
     assert loaded.value["default_work_mode"] == "hybrid"
+
+
+def test_open_healthy_sqlite_recovers_from_corrupt_file(tmp_path: Path):
+    db_file = tmp_path / "broken.db"
+    db_file.write_bytes(b"not a valid sqlite database payload at all")
+    conn = open_healthy_sqlite(db_file)
+    try:
+        assert conn.execute("PRAGMA quick_check;").fetchall() == [("ok",)]
+        backups = list(tmp_path.glob("broken.db.corrupt.*"))
+        assert len(backups) == 1
+    finally:
+        conn.close()

@@ -34,18 +34,69 @@ def test_api_endpoints_and_thread_lifecycle_without_auth_gate(tmp_path: Path):
     srv.graph.get_state.return_value = MagicMock(values={}, tasks=())
 
     with TestClient(srv.app) as client:
-        assert client.get("/api/health").json() == {"status": "ok"}
+        assert client.get("/api/health").json()["status"] == "ok"
 
         pref = client.get("/api/preferences/alice")
         assert pref.status_code == 200
         assert pref.json()["preferences"]["preferred_currency"] == "INR"
 
+        put_pref = client.put(
+            "/api/preferences/alice",
+            json={
+                "preferred_currency": "EUR",
+                "default_country_code": "de",
+                "default_work_mode": "remote",
+                "default_require_plan_approval": False,
+                "default_target_postings": 80,
+            },
+        )
+        assert put_pref.status_code == 200
+        assert put_pref.json()["preferences"]["preferred_currency"] == "EUR"
+
         start = client.post("/api/runs", json={"request": "Engineer, Texas", "user_id": "alice"})
         assert start.status_code == 200
         assert start.json()["status"] == "interrupted"
 
+        history = client.get("/api/runs", params={"user_id": "alice"})
+        assert history.status_code == 200
+        assert len(history.json()["runs"]) == 1
+        assert history.json()["runs"][0]["thread_id"] == start.json()["thread_id"]
+
+        save_job = client.post(
+            "/api/saved-jobs/alice",
+            json={
+                "posting": {
+                    "id": "job-101",
+                    "title": "Senior Python Engineer",
+                    "company": "Acme",
+                    "location": "Berlin",
+                    "country_code": "de",
+                    "experience_level": "Senior / Lead",
+                    "skills": ["Python", "FastAPI"],
+                    "is_relevant": True,
+                }
+            },
+        )
+        assert save_job.status_code == 200
+        saved = client.get("/api/saved-jobs/alice")
+        assert saved.status_code == 200
+        assert len(saved.json()["jobs"]) == 1
+        assert saved.json()["jobs"][0]["experience_level"] == "Senior / Lead"
+        assert saved.json()["jobs"][0]["skills"] == ["Python", "FastAPI"]
+
+        del_job = client.delete("/api/saved-jobs/alice/job-101")
+        assert del_job.status_code == 200
+        assert client.get("/api/saved-jobs/alice").json()["jobs"] == []
+
         missing_run = client.get("/api/runs/nonexistent-thread")
         assert missing_run.status_code == 404
+
+        unknown_api = client.get("/api/unknown-endpoint")
+        assert unknown_api.status_code == 404
+
+        spa_route = client.get("/salary")
+        assert spa_route.status_code == 200
+        assert "TalentIQ" in spa_route.text
 
 
 def test_payload_validation_and_sanitized_internal_errors(tmp_path: Path):
@@ -96,3 +147,39 @@ def test_secret_redacting_filter_masks_api_keys():
     assert "abcxyz" not in masked
     assert "zzz" not in masked
     assert "[REDACTED]" in masked
+
+
+def test_vercel_serverless_db_path_and_cors_configuration(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    vercel_settings = Settings(
+        gemini_api_key="test-key",
+        adzuna_app_id="test-id",
+        adzuna_app_key="test-key",
+        talentiq_cors_origins="https://custom-talentiq.example.com/",
+    )
+    assert vercel_settings.talentiq_db_path == "/tmp/talentiq_data/talentiq.db"
+    assert "https://custom-talentiq.example.com" in vercel_settings.cors_allow_origins()
+
+    monkeypatch.delenv("VERCEL", raising=False)
+    srv = _build_server(tmp_path)
+    with TestClient(srv.app) as client:
+        preflight = client.options(
+            "/api/health",
+            headers={
+                "Origin": "https://talentiq-ui.vercel.app",
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert preflight.status_code == 200
+        assert preflight.headers.get("access-control-allow-origin") == "https://talentiq-ui.vercel.app"
+
+
+def test_vercel_api_entrypoint_exports_fastapi_app():
+    import importlib.util
+
+    entry_path = Path(__file__).resolve().parents[1] / "api" / "index.py"
+    spec = importlib.util.spec_from_file_location("vercel_api_index", entry_path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.app.title == "TalentIQ Agent API"

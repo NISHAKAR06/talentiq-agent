@@ -16,12 +16,13 @@ def test_fastapi_health_and_ui():
     client = TestClient(app)
     resp = client.get("/api/health")
     assert resp.status_code == 200
-    assert resp.json() == {"status": "ok"}
+    assert resp.json()["status"] == "ok"
+    assert "supported_countries" in resp.json()
 
     ui = client.get("/")
     assert ui.status_code == 200
     assert "TalentIQ" in ui.text
-    assert "Client Market Brief Workspace" in ui.text
+    assert ("Job Market Intelligence" in ui.text) or ("Client Market Brief Workspace" in ui.text)
 
 
 @pytest.mark.live

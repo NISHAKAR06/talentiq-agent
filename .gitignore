@@ -28,4 +28,8 @@ Thumbs.db
 .idea/
 .notebook/
 
+# Frontend build / node packages
+node_modules/
+frontend/dist/
+
 docs/demo_script.md

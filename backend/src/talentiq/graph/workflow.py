@@ -12,7 +12,7 @@ from langgraph.store.base import BaseStore
 
 from talentiq.core.config import LLMGateway, Settings, get_settings
 from talentiq.core.state import TalentIQState
-from talentiq.core.store import PersistentPreferencesStore
+from talentiq.core.store import PersistentPreferencesStore, open_healthy_sqlite
 from talentiq.formatters.markdown import BriefFormatter
 from talentiq.graph.nodes import (
     AnalyseBatchNode,
@@ -64,8 +64,7 @@ class TalentIQWorkflow:
         if not use_sqlite:
             return MemorySaver()
         db_path = Path(self._settings.talentiq_db_path)
-        db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._sqlite_conn = sqlite3.connect(str(db_path), check_same_thread=False)
+        self._sqlite_conn = open_healthy_sqlite(db_path)
         return SqliteSaver(self._sqlite_conn)
 
     def create_store(self) -> PersistentPreferencesStore:

@@ -31,6 +31,15 @@ class RawPosting(BaseModel):
     description: str = ""
 
 
+class SavedPosting(RawPosting):
+    """Job posting enriched with experience, relevance, and skill tags for persistence."""
+
+    experience_level: Optional[str] = None
+    is_relevant: Optional[bool] = None
+    relevance_reason: Optional[str] = None
+    skills: list[str] = Field(default_factory=list)
+
+
 class ClarificationAssessment(BaseModel):
     """LLM assessment of whether the hiring request is clear enough to search."""
 

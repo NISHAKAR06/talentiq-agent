@@ -7,8 +7,11 @@ on:
     branches: ["main"]
 
 jobs:
-  lint-and-test:
+  backend-lint-and-test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
 
     steps:
       - name: Checkout repository
@@ -18,8 +21,9 @@ jobs:
         uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
+          working-directory: backend
 
-      - name: Install dependencies
+      - name: Install backend dependencies
         run: uv sync --locked
 
       - name: Run Ruff lint checks
@@ -28,3 +32,23 @@ jobs:
       - name: Run offline pytest suite
         run: uv run pytest -v
 
+  frontend-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install frontend dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck and build Vite bundle
+        run: npm run build
