@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import uuid
 from pathlib import Path
 from typing import Any
-import uuid
 
 from langgraph.types import Command
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.panel import Panel
-from rich.prompt import Confirm, IntPrompt, Prompt
+from rich.prompt import IntPrompt, Prompt
 
 from talentiq.graph.workflow import TalentIQWorkflow
 
@@ -60,8 +60,16 @@ class TalentIQCLI:
                     border_style="cyan",
                 )
             )
-            if Confirm.ask("Approve this search plan as-is?", default=True):
+            choice = Prompt.ask(
+                "Plan action",
+                choices=["approve", "edit", "reject"],
+                default="approve",
+            )
+            if choice == "approve":
                 return {"approved": True}
+            if choice == "reject":
+                reason = Prompt.ask("Optional rejection reason", default="Cancelled by user")
+                return {"approved": False, "reason": reason.strip()}
             titles_raw = Prompt.ask(
                 "Title variants (comma-separated)",
                 default=", ".join(plan.get("title_variants", [])),

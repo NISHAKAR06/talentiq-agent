@@ -1075,8 +1075,14 @@
               <input type="number" id="plan-target" min="15" max="250" value="${Number(plan.target_postings || 60)}" required />
             </div>
           </div>
-          <button type="submit" class="btn-primary">Approve &amp; Gather Postings</button>
+          <div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-top:0.5rem;">
+            <button type="submit" class="btn-primary">Approve &amp; Gather Postings</button>
+            <button type="button" class="btn-secondary" id="reject-plan-btn">Reject &amp; Cancel Search</button>
+          </div>
         `;
+        document.getElementById("reject-plan-btn").addEventListener("click", () => {
+          submitResumePayload({ approved: false, reason: "Rejected during search plan review." });
+        });
       }
     }
 
@@ -1243,6 +1249,24 @@
       document.getElementById("request-input").focus();
     });
 
+    async function submitResumePayload(payload) {
+      setBusy(true, "Gathering live postings and analyzing market data…");
+      try {
+        const res = await fetch(`/api/runs/${encodeURIComponent(state.threadId)}/resume`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ payload }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Resume failed");
+        handleGraphResult(data);
+      } catch (err) {
+        showError(`Could not resume run: ${err.message}`);
+      } finally {
+        setBusy(false);
+      }
+    }
+
     document.getElementById("user-id-input").addEventListener("change", refreshPreferences);
 
     document.getElementById("intake-form").addEventListener("submit", async (e) => {
@@ -1258,6 +1282,7 @@
       setStepStates({ assess: "active", clarify: "idle", plan: "idle", fetch: "idle", batch: "idle", brief: "idle" });
       setBusy(true, "Reviewing request and gathering live postings…");
       try {
+        const userId = document.getElementById("user-id-input").value.trim() || "default";
         const res = await fetch("/api/runs", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1266,7 +1291,7 @@
             seniority: document.getElementById("seniority-select").value || null,
             work_mode: document.getElementById("work-mode-select").value || null,
             currency: document.getElementById("currency-input").value,
-            user_id: document.getElementById("user-id-input").value || "default",
+            user_id: userId,
             require_plan_approval: document.getElementById("approve-plan-toggle").checked,
           }),
         });
@@ -1299,21 +1324,7 @@
         };
         setStepStates({ plan: "done", fetch: "active", batch: "active" });
       }
-      setBusy(true, "Gathering live postings and analyzing market data…");
-      try {
-        const res = await fetch(`/api/runs/${encodeURIComponent(state.threadId)}/resume`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ payload }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Resume failed");
-        handleGraphResult(data);
-      } catch (err) {
-        showError(`Could not resume run: ${err.message}`);
-      } finally {
-        setBusy(false);
-      }
+      await submitResumePayload(payload);
     });
 
     function downloadFile(filename, content, mime) {

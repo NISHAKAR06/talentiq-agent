@@ -23,17 +23,17 @@ class BriefFormatter:
             f"# Talent Market Brief: {brief.role} — {brief.location}",
             f"*Generated: {brief.generated_at} | Target Currency: {brief.currency}/year*",
             "",
-            "## Summary",
+            "## Summary (AI Synthesis)",
             brief.summary,
             "",
-            "## Hiring Outlook",
+            "## Hiring Outlook (AI Synthesis)",
             f"**{brief.hiring_outlook.label}** — {brief.hiring_outlook.reason}",
             "",
-            "## Market Snapshot",
+            "## Market Snapshot (Deterministic Statistics from Live Postings)",
             f"- **Adzuna Total Matching Openings:** {m.total_api_reported_openings if m.total_api_reported_openings is not None else 'N/A'}",
             f"- **Postings Fetched / Deduplicated / Relevant:** {m.raw_postings_fetched} fetched → {m.deduped_postings_count} deduped → **{m.relevant_postings_count} relevant**",
             f"- **Recency:** ≤7d: {m.recency.last_7_days} | 8–30d: {m.recency.days_8_to_30} | >30d: {m.recency.older_than_30_days}",
-            f"- **Pay Disclosure:** {s.disclosed_count}/{s.total_relevant_count} relevant postings ({s.disclosure_rate_pct:.1f}%)",
+            f"- **Pay Disclosure:** {s.disclosed_count}/{s.total_relevant_count} relevant postings ({s.disclosure_rate_pct:.1f}% | sample: `{s.sample_size_status}` | FX: `{s.fx_rate_source}`)",
         ]
 
         if s.disclosed_count > 0:
@@ -42,6 +42,12 @@ class BriefFormatter:
                 f"Middle 50% (P25–P75): {self.format_currency(s.p25_pay, s.currency)} – {self.format_currency(s.p75_pay, s.currency)} | "
                 f"Range: {self.format_currency(s.min_pay, s.currency)} – {self.format_currency(s.max_pay, s.currency)}"
             )
+            if s.experience_segments:
+                seg_text = "; ".join(
+                    f"{seg.level}: {self.format_currency(seg.median_pay, s.currency)} median ({seg.disclosed_count})"
+                    for seg in s.experience_segments
+                )
+                lines.append(f"- **Compensation by Experience Level:** {seg_text}")
         else:
             lines.append("- **Annual Compensation:** No non-predicted salary data disclosed in retrieved postings.")
 
@@ -54,7 +60,7 @@ class BriefFormatter:
             for sk in m.top_skills[:10]:
                 lines.append(f"- **{sk.skill}**: {sk.posting_count} postings ({sk.share_pct:.1f}%)")
 
-        lines.extend(["", "## Key Insights"])
+        lines.extend(["", "## Key Insights (Calibrated AI Interpretation)"])
         for item in brief.insights:
             caveat = f" *Caveat: {item.caveat}*" if item.caveat else ""
             lines.append(
@@ -66,7 +72,7 @@ class BriefFormatter:
         lines.extend(
             [
                 "",
-                "## Recommendations",
+                "## Recommendations (AI Synthesis)",
                 f"- **Suggested Job Title:** {rec.suggested_job_title}",
                 f"- **Recommended Salary Band:** {rec.salary_band}",
                 f"- **Top Skills to Lead JD With:** {', '.join(rec.top_skills_to_lead) if rec.top_skills_to_lead else 'Insufficient skill data'}",
@@ -101,5 +107,14 @@ class BriefFormatter:
             for err in brief.run_notes.api_errors:
                 lines.append(f"  - {err}")
 
-        return "\n".join(lines) + "\n"
+        lines.extend(
+            [
+                "",
+                "## Data Provenance",
+                f"- **Retrieved Data:** {' '.join(brief.provenance.retrieved_data)}",
+                f"- **Calculated Statistics:** {' '.join(brief.provenance.calculated_statistics)}",
+                f"- **AI Interpretation:** {' '.join(brief.provenance.ai_interpretation)}",
+            ]
+        )
 
+        return "\n".join(lines) + "\n"
