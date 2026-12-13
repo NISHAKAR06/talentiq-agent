@@ -2,6 +2,25 @@ import type { ApiCredentials } from "@/types/api";
 
 const STORAGE_KEY = "talentiq_api_keys";
 const DISMISSED_KEY = "talentiq_api_keys_dismissed";
+const WORKSPACE_USER_KEY = "talentiq_user_id";
+
+export function getOrCreateWorkspaceUserId(): string {
+  try {
+    const existing = (localStorage.getItem(WORKSPACE_USER_KEY) || "").trim();
+    if (existing && /^[a-zA-Z0-9._-]{1,64}$/.test(existing)) {
+      return existing;
+    }
+    const suffix =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID().slice(0, 8)
+        : Math.random().toString(36).slice(2, 10);
+    const created = `usr-${suffix}`;
+    localStorage.setItem(WORKSPACE_USER_KEY, created);
+    return created;
+  } catch {
+    return "default";
+  }
+}
 
 export const EMPTY_CREDENTIALS: ApiCredentials = {
   gemini_api_key: "",

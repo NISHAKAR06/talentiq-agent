@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import {
   clearApiCredentials,
+  getOrCreateWorkspaceUserId,
   hasCompleteBrowserCredentials,
   isKeysPromptDismissed,
   loadApiCredentials,
@@ -49,7 +50,7 @@ const WorkspaceContext = createContext<WorkspaceContextValue | undefined>(undefi
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
-  const [userId, setUserIdState] = useState<string>(() => localStorage.getItem("talentiq_user_id") || "default");
+  const [userId, setUserIdState] = useState<string>(() => getOrCreateWorkspaceUserId());
   const [activeRun, setActiveRun] = useState<RunResponse | null>(null);
   const [isRunning, setIsRunning] = useState(false);
   const [runStatusText, setRunStatusText] = useState("");
@@ -57,8 +58,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [newScanOpen, setNewScanOpen] = useState(false);
   const [autoLoaded, setAutoLoaded] = useState(false);
   const [apiCredentials, setApiCredentials] = useState<ApiCredentials>(() => loadApiCredentials());
-  const [apiKeysModalOpen, setApiKeysModalOpen] = useState(false);
-  const [initialPromptChecked, setInitialPromptChecked] = useState(false);
+  const [apiKeysModalOpen, setApiKeysModalOpen] = useState<boolean>(
+    () => !hasCompleteBrowserCredentials(loadApiCredentials()) && !isKeysPromptDismissed()
+  );
 
   const setUserId = useCallback((nextId: string) => {
     const clean = nextId.trim() || "default";
@@ -87,15 +89,6 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     queryFn: () => api.listRuns(userId, 40),
     staleTime: 10_000,
   });
-
-  // Automatically ask new visitors for their API keys once health status is fetched
-  useEffect(() => {
-    if (initialPromptChecked || !healthQuery.data) return;
-    setInitialPromptChecked(true);
-    if (!hasCompleteBrowserCredentials(apiCredentials) && !isKeysPromptDismissed()) {
-      setApiKeysModalOpen(true);
-    }
-  }, [healthQuery.data, initialPromptChecked, apiCredentials]);
 
   const saveBrowserKeys = useCallback((creds: ApiCredentials) => {
     const saved = saveApiCredentials(creds);
