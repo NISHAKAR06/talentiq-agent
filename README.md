@@ -251,7 +251,7 @@ npm run build
 You can deploy `backend/` and `frontend/` as two independent Vercel projects from this repository:
 
 1. **Backend Project (`Root Directory = backend`):**
-   - Uses [`backend/api/index.py`](backend/api/index.py), [`backend/vercel.json`](backend/vercel.json) (`maxDuration: 60` + catch-all rewrite), [`backend/.vercelignore`](backend/.vercelignore), and [`backend/requirements.txt`](backend/requirements.txt).
+   - Uses [`backend/main.py`](backend/main.py), [`backend/vercel.json`](backend/vercel.json) (`maxDuration: 60` via zero-config FastAPI detection), [`backend/.vercelignore`](backend/.vercelignore), and [`backend/requirements.txt`](backend/requirements.txt).
    - Set environment variables in Vercel: `GEMINI_API_KEY`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, and `DATABASE_URL` (for persistent **Neon** / **Supabase PostgreSQL** storage across serverless cold starts), plus optional `TALENTIQ_CORS_ORIGINS` for custom domains (`*.vercel.app` origins are matched automatically).
    - When `DATABASE_URL` is configured, `PostgresSaver`, `PostgresStore`, `RunHistoryStore`, and `SavedJobStore` all persist to PostgreSQL over a shared `psycopg_pool` (`prepare_threshold=0` for Neon PgBouncer poolers). If `DATABASE_URL` is omitted on Vercel, `Settings` falls back to ephemeral `/tmp/talentiq_data/talentiq.db`.
 2. **Frontend Project (`Root Directory = frontend`):**
@@ -293,9 +293,8 @@ talentiq-agent/
 │   ├── .env.example                      # Environment variable template
 │   ├── .vercelignore                     # Excludes local .venv, caches, and SQLite data on Vercel
 │   ├── Dockerfile                        # Non-root Python 3.12-slim backend container
-│   ├── api/
-│   │   └── index.py                      # Vercel Python serverless FastAPI entrypoint
-│   ├── vercel.json                       # Vercel backend routing and maxDuration settings
+│   ├── main.py                           # Vercel FastAPI ASGI entrypoint
+│   ├── vercel.json                       # Vercel backend maxDuration configuration
 │   ├── pyproject.toml                    # Backend dependencies, CLI scripts, pytest markers, Ruff
 │   ├── requirements.txt                  # Pinned runtime dependencies
 │   ├── uv.lock                           # Locked backend dependency graph
