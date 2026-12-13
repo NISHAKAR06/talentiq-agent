@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -11,6 +12,8 @@ from talentiq.core.schemas import ClarificationAssessment
 from talentiq.core.state import TalentIQState
 from talentiq.graph.nodes.base import BaseNode
 from talentiq.prompts.templates import PromptTemplates
+
+logger = logging.getLogger(__name__)
 
 
 class AssessRequestNode(BaseNode):
@@ -29,12 +32,26 @@ class AssessRequestNode(BaseNode):
             f"Optional work_mode: {state.get('work_mode') or 'none'}",
             f"Optional currency: {state.get('currency') or 'none'}",
         ]
-        assessment: ClarificationAssessment = runnable.invoke(
-            [
-                SystemMessage(content=PromptTemplates.ASSESS_REQUEST),
-                HumanMessage(content="\n".join(context_lines)),
-            ]
-        )
+        try:
+            assessment: ClarificationAssessment = runnable.invoke(
+                [
+                    SystemMessage(content=PromptTemplates.ASSESS_REQUEST),
+                    HumanMessage(content="\n".join(context_lines)),
+                ]
+            )
+        except Exception as exc:
+            logger.warning("AssessRequestNode LLM failed; falling back to clarification prompt: %s", exc)
+            return {
+                "is_clear": False,
+                "role": state.get("role") or state["raw_request"],
+                "location": state.get("location") or "",
+                "country_code": (state.get("country_code") or "us").lower(),
+                "clarifying_questions": [
+                    "What exact job title or specialization are you hiring for?",
+                    "Which city and country should the search target?",
+                ],
+                "api_errors": [f"Intake LLM clarity check fallback triggered ({type(exc).__name__})."],
+            }
 
         questions = assessment.questions[:3] if not assessment.is_clear else []
         if not assessment.is_clear and not questions:
@@ -58,4 +75,3 @@ class AssessRequestNode(BaseNode):
             "currency": resolved_currency,
             "clarifying_questions": questions,
         }
-

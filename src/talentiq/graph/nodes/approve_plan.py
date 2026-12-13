@@ -1,4 +1,4 @@
-"""Deterministic HITL #2 node: pauses so user can approve or edit the SearchPlan."""
+"""Deterministic HITL #2 node: pauses so user can approve, edit, or reject the SearchPlan."""
 
 from __future__ import annotations
 
@@ -12,7 +12,21 @@ from talentiq.graph.nodes.base import BaseNode
 
 
 class ApprovePlanNode(BaseNode):
-    """Optional pre-fetch HITL pause allowing edits to SearchPlan via Command(resume=...) (no LLM call)."""
+    """Optional pre-fetch HITL pause allowing approval, edits, or rejection of SearchPlan."""
+
+    @staticmethod
+    def _is_rejected(decision: Any) -> bool:
+        if decision is False:
+            return True
+        if isinstance(decision, str) and decision.strip().lower() in {"reject", "rejected", "cancel", "no"}:
+            return True
+        if isinstance(decision, dict):
+            if decision.get("approved") is False:
+                return True
+            action = str(decision.get("action") or "").strip().lower()
+            if action in {"reject", "rejected", "cancel"}:
+                return True
+        return False
 
     def __call__(self, state: TalentIQState) -> dict[str, Any]:
         current_plan = state["search_plan"]
@@ -22,9 +36,20 @@ class ApprovePlanNode(BaseNode):
             {
                 "type": "plan_approval",
                 "search_plan": current_plan.model_dump(),
-                "message": "Review or edit the search plan before querying the live Adzuna API.",
+                "message": "Review, edit, or reject the search plan before querying the live Adzuna API.",
             }
         )
+
+        if self._is_rejected(decision):
+            reason = ""
+            if isinstance(decision, dict) and decision.get("reason"):
+                reason = f" Reason: {str(decision['reason']).strip()}"
+            return {
+                "plan_approved": False,
+                "assumptions": [
+                    f"Search plan rejected by user before querying external job APIs.{reason}"
+                ],
+            }
 
         assumptions: list[str] = []
         updated_plan = current_plan
@@ -56,4 +81,3 @@ class ApprovePlanNode(BaseNode):
             "plan_approved": True,
             "assumptions": assumptions,
         }
-

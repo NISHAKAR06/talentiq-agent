@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -12,6 +13,8 @@ from talentiq.core.schemas import BatchAnalysisOutput
 from talentiq.core.state import BatchWorkerState
 from talentiq.graph.nodes.base import BaseNode
 from talentiq.prompts.templates import PromptTemplates
+
+logger = logging.getLogger(__name__)
 
 
 class AnalyseBatchNode(BaseNode):
@@ -43,11 +46,24 @@ class AnalyseBatchNode(BaseNode):
             f"Batch {state['batch_index']} of {state['total_batches']} ({len(compact_items)} postings):\n"
             f"{json.dumps(compact_items, ensure_ascii=False)}"
         )
-        result: BatchAnalysisOutput = runnable.invoke(
-            [
-                SystemMessage(content=PromptTemplates.ANALYSE_BATCH),
-                HumanMessage(content=user_prompt),
-            ]
-        )
-        return {"batch_annotations": result.annotations}
-
+        try:
+            result: BatchAnalysisOutput = runnable.invoke(
+                [
+                    SystemMessage(content=PromptTemplates.ANALYSE_BATCH),
+                    HumanMessage(content=user_prompt),
+                ]
+            )
+            return {"batch_annotations": list(result.annotations or [])}
+        except Exception as exc:
+            logger.warning(
+                "AnalyseBatchNode batch %s/%s failed: %s",
+                state.get("batch_index"),
+                state.get("total_batches"),
+                exc,
+            )
+            return {
+                "batch_annotations": [],
+                "api_errors": [
+                    f"Batch {state.get('batch_index')}/{state.get('total_batches')} LLM screening error ({type(exc).__name__}); postings retained conservatively."
+                ],
+            }

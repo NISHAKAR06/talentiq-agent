@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -11,6 +12,8 @@ from talentiq.core.schemas import SearchPlan
 from talentiq.core.state import TalentIQState
 from talentiq.graph.nodes.base import BaseNode
 from talentiq.prompts.templates import PromptTemplates
+
+logger = logging.getLogger(__name__)
 
 
 class PlanSearchNode(BaseNode):
@@ -34,12 +37,29 @@ class PlanSearchNode(BaseNode):
             f"Work mode: {state.get('work_mode') or 'unspecified'}\n"
             f"Clarifying Q&A:\n{qa_block or 'None (request was clear)'}"
         )
-        plan: SearchPlan = runnable.invoke(
-            [
-                SystemMessage(content=PromptTemplates.PLAN_SEARCH),
-                HumanMessage(content=prompt),
-            ]
-        )
+        extra_errors: list[str] = []
+        try:
+            plan: SearchPlan = runnable.invoke(
+                [
+                    SystemMessage(content=PromptTemplates.PLAN_SEARCH),
+                    HumanMessage(content=prompt),
+                ]
+            )
+        except Exception as exc:
+            logger.warning("PlanSearchNode LLM failed; using deterministic baseline SearchPlan: %s", exc)
+            extra_errors.append(f"Search plan LLM fallback triggered ({type(exc).__name__}).")
+            base_role = (state.get("role") or state["raw_request"]).strip() or "Engineer"
+            base_loc = (state.get("location") or "").strip()
+            base_cc = (state.get("country_code") or "us").lower()
+            plan = SearchPlan(
+                title_variants=[base_role],
+                location=base_loc,
+                country_code=base_cc,
+                currency=state.get("currency") or None,
+                max_days_old=30,
+                target_postings=60,
+                rationale="Deterministic fallback search plan constructed after LLM failure.",
+            )
 
         country_code = (plan.country_code or state.get("country_code") or "us").lower()
         currency = (
@@ -57,5 +77,5 @@ class PlanSearchNode(BaseNode):
             "country_code": country_code,
             "currency": currency,
             "plan_approved": not state.get("require_plan_approval", False),
+            "api_errors": extra_errors,
         }
-

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -11,6 +12,8 @@ from talentiq.core.schemas import SearchPlan
 from talentiq.core.state import TalentIQState
 from talentiq.graph.nodes.base import BaseNode
 from talentiq.prompts.templates import PromptTemplates
+
+logger = logging.getLogger(__name__)
 
 
 class BroadenSearchNode(BaseNode):
@@ -33,12 +36,26 @@ class BroadenSearchNode(BaseNode):
             f"API errors seen: {state.get('api_errors') or []}\n"
             f"Broaden the search plan appropriately for retry {next_retry}."
         )
-        broadened: SearchPlan = runnable.invoke(
-            [
-                SystemMessage(content=PromptTemplates.BROADEN_SEARCH),
-                HumanMessage(content=prompt),
-            ]
-        )
+        extra_errors: list[str] = []
+        try:
+            broadened: SearchPlan = runnable.invoke(
+                [
+                    SystemMessage(content=PromptTemplates.BROADEN_SEARCH),
+                    HumanMessage(content=prompt),
+                ]
+            )
+        except Exception as exc:
+            logger.warning("BroadenSearchNode LLM failed on retry %d; applying deterministic relaxation: %s", next_retry, exc)
+            extra_errors.append(f"Broaden search LLM fallback triggered ({type(exc).__name__}).")
+            broadened = SearchPlan(
+                title_variants=current_plan.title_variants[:2],
+                location="" if next_retry >= 2 else current_plan.location,
+                country_code=current_plan.country_code,
+                currency=current_plan.currency,
+                max_days_old=min(90, current_plan.max_days_old + 30),
+                target_postings=current_plan.target_postings,
+                rationale="Deterministic lookback/location relaxation after LLM failure.",
+            )
 
         note = (
             f"Retry {next_retry}: {broadened.rationale} "
@@ -49,5 +66,5 @@ class BroadenSearchNode(BaseNode):
             "retry_count": next_retry,
             "search_plan": broadened,
             "broadening_history": [note],
+            "api_errors": extra_errors,
         }
-

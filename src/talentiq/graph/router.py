@@ -33,6 +33,12 @@ class GraphRouter:
             return "approve_plan"
         return "fetch_postings"
 
+    def route_after_approve(self, state: TalentIQState) -> str:
+        """Route to live fetch when search plan is approved, or short-circuit to brief on rejection."""
+        if state.get("plan_approved", True):
+            return "fetch_postings"
+        return "merge_and_compute"
+
     def route_after_fetch(self, state: TalentIQState) -> str:
         """Conditional Edge #2: Broaden search at most twice if too few postings; else proceed to analysis."""
         postings = state.get("raw_postings") or []
@@ -70,4 +76,3 @@ class GraphRouter:
             )
             for idx, chunk in enumerate(chunks)
         ]
-

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import sqlite3
+from pathlib import Path
 
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.sqlite import SqliteSaver
@@ -33,6 +33,7 @@ from talentiq.graph.router import GraphRouter
 from talentiq.services.adzuna_client import AdzunaClient
 from talentiq.services.deduper import PostingDeduplicator
 from talentiq.services.market_aggregator import MarketAggregator
+from talentiq.services.salary_analyzer import SalaryAnalyzer
 
 
 class TalentIQWorkflow:
@@ -52,9 +53,11 @@ class TalentIQWorkflow:
         self._llm = llm_gateway or LLMGateway(self._settings)
         self._adzuna = adzuna_client or AdzunaClient(self._settings)
         self._deduper = deduper or PostingDeduplicator()
-        self._aggregator = aggregator or MarketAggregator()
+        salary_analyzer = SalaryAnalyzer(settings=self._settings)
+        self._aggregator = aggregator or MarketAggregator(salary_analyzer=salary_analyzer)
         self._formatter = formatter or BriefFormatter()
         self._router = router or GraphRouter()
+        self._sqlite_conn: sqlite3.Connection | None = None
 
     def create_checkpointer(self, use_sqlite: bool = True):
         """Create a thread checkpointer (SqliteSaver by default so pauses survive restarts)."""
@@ -62,14 +65,20 @@ class TalentIQWorkflow:
             return MemorySaver()
         db_path = Path(self._settings.talentiq_db_path)
         db_path.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(str(db_path), check_same_thread=False)
-        return SqliteSaver(conn)
+        self._sqlite_conn = sqlite3.connect(str(db_path), check_same_thread=False)
+        return SqliteSaver(self._sqlite_conn)
 
     def create_store(self) -> PersistentPreferencesStore:
         """Create the persistent LangGraph Store for cross-run user preferences."""
         db_path = Path(self._settings.talentiq_db_path)
         store_path = db_path.parent / "preferences_store.json"
         return PersistentPreferencesStore(store_path)
+
+    def close(self) -> None:
+        """Close any open SQLite checkpointer connection cleanly on shutdown."""
+        if self._sqlite_conn is not None:
+            self._sqlite_conn.close()
+            self._sqlite_conn = None
 
     def compile(self, checkpointer=None, store: BaseStore | None = None):
         """Build and compile the StateGraph with all 13 dedicated node classes."""
@@ -121,7 +130,14 @@ class TalentIQWorkflow:
                 "fetch_postings": "fetch_postings",
             },
         )
-        builder.add_edge("approve_plan", "fetch_postings")
+        builder.add_conditional_edges(
+            "approve_plan",
+            self._router.route_after_approve,
+            {
+                "fetch_postings": "fetch_postings",
+                "merge_and_compute": "merge_and_compute",
+            },
+        )
 
         builder.add_conditional_edges(
             "fetch_postings",
@@ -161,4 +177,3 @@ def create_store() -> PersistentPreferencesStore:
 def build_talentiq_graph(checkpointer=None, store: BaseStore | None = None):
     """Convenience factory compiling the TalentIQ StateGraph."""
     return TalentIQWorkflow().compile(checkpointer=checkpointer, store=store)
-
