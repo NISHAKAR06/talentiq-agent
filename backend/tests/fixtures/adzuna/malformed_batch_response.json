@@ -1,0 +1,21 @@
+{
+  "count": 3,
+  "results": [
+    {
+      "id": "",
+      "title": "",
+      "company": { "display_name": "Invalid Co" },
+      "location": { "display_name": "Remote" }
+    },
+    {
+      "id": "bad-sal-1",
+      "title": "Junior Data Analyst",
+      "company": { "display_name": "Valid Co" },
+      "location": { "display_name": "Austin, TX" },
+      "salary_min": -5000,
+      "salary_max": "not-a-number",
+      "description": "Analyze SQL dashboards and Excel reports."
+    },
+    "not-even-a-dict-record"
+  ]
+}

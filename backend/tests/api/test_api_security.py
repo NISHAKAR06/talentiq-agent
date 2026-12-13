@@ -265,7 +265,7 @@ def test_byok_request_headers_and_missing_credentials_handling(tmp_path: Path):
 def test_vercel_api_entrypoint_exports_fastapi_app():
     import importlib.util
 
-    entry_path = Path(__file__).resolve().parents[1] / "main.py"
+    entry_path = Path(__file__).resolve().parents[2] / "main.py"
     spec = importlib.util.spec_from_file_location("vercel_main_entry", entry_path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

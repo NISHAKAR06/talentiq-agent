@@ -1,0 +1,68 @@
+{
+  "count": 142,
+  "results": [
+    {
+      "id": "fx-1001",
+      "title": "Senior Python Backend Engineer",
+      "created": "2026-12-09T10:00:00Z",
+      "company": { "display_name": "Northstar Systems" },
+      "location": { "display_name": "Austin, TX", "area": ["US", "Texas", "Austin"] },
+      "salary_min": 145000,
+      "salary_max": 175000,
+      "salary_is_predicted": "0",
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "category": { "label": "IT Jobs" },
+      "redirect_url": "https://example.org/jobs/fx-1001?utm_source=test",
+      "description": "Build FastAPI services with Python, PostgreSQL, Docker, and LangGraph."
+    },
+    {
+      "id": "fx-1002",
+      "title": "Mid-Level Python Engineer",
+      "created": "2026-12-10T11:30:00Z",
+      "company": { "display_name": "Beacon Labs" },
+      "location": { "display_name": "Austin, TX", "area": ["US", "Texas", "Austin"] },
+      "salary_min": 120000,
+      "salary_max": 140000,
+      "salary_is_predicted": "0",
+      "contract_time": "full_time",
+      "redirect_url": "https://example.org/jobs/fx-1002",
+      "description": "Backend role using Python, SQL, AWS, and FastAPI microservices."
+    },
+    {
+      "id": "fx-1003",
+      "title": "Senior Python Backend Engineer",
+      "created": "2026-12-09T10:00:00Z",
+      "company": { "display_name": "Northstar Systems" },
+      "location": { "display_name": "Austin, TX", "area": ["US", "Texas", "Austin"] },
+      "salary_min": 145000,
+      "salary_max": 175000,
+      "salary_is_predicted": "0",
+      "redirect_url": "https://example.org/jobs/fx-1001",
+      "description": "Duplicate tracking link listing Python and PostgreSQL."
+    },
+    {
+      "id": "fx-1004",
+      "title": "Platform Python Contractor",
+      "created": "2026-12-11T08:00:00Z",
+      "company": { "display_name": "Gridline Data" },
+      "location": { "display_name": "Austin, TX", "area": ["US", "Texas", "Austin"] },
+      "salary_min": 110000,
+      "salary_max": 130000,
+      "salary_is_predicted": "1",
+      "contract_type": "contract",
+      "redirect_url": "https://example.org/jobs/fx-1004",
+      "description": "Contract role requiring Python, Kubernetes, and SQL."
+    },
+    {
+      "id": "fx-1005",
+      "title": "Retail Store Manager",
+      "created": "2026-12-01T09:00:00Z",
+      "company": { "display_name": "Metro Retail" },
+      "location": { "display_name": "Austin, TX", "area": ["US", "Texas", "Austin"] },
+      "redirect_url": "https://example.org/jobs/fx-1005",
+      "description": "Manage store inventory and scheduling."
+    }
+  ]
+}
+
