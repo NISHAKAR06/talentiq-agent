@@ -82,7 +82,7 @@ export function AiMarketReportPage() {
             </div>
 
             <Button size="sm" variant="secondary" onClick={handleCopyMarkdown}>
-              {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? <Check className="h-3.5 w-3.5 text-ink" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? "Copied" : "Copy MD"}
             </Button>
             <Button
@@ -254,7 +254,7 @@ export function AiMarketReportPage() {
                 )}
 
                 {brief.run_notes.api_errors.length > 0 && (
-                  <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-amber-900">
+                  <div className="rounded-md border border-line-strong bg-subtle p-3 text-ink">
                     <div className="mb-1 font-semibold">API Notices</div>
                     <ul className="list-disc space-y-1 pl-4">
                       {brief.run_notes.api_errors.map((err) => (
@@ -269,7 +269,7 @@ export function AiMarketReportPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                  <ShieldCheck className="h-4 w-4 text-ink" />
                   Data Provenance
                 </CardTitle>
               </CardHeader>

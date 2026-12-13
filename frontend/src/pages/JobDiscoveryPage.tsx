@@ -398,7 +398,7 @@ export function JobDiscoveryPage() {
                         <td className="px-4 py-3 text-right tabular-nums">
                           <span className="font-medium text-ink">{payText}</span>
                           {job.salary_is_predicted && (
-                            <div className="text-[11px] text-amber-700">Estimated (excluded)</div>
+                            <div className="text-[11px] text-ink-muted">Estimated (excluded)</div>
                           )}
                         </td>
                         <td className="px-4 py-3 text-xs text-ink-muted">

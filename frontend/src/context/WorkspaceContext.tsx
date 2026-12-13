@@ -1,7 +1,22 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { HealthResponse, RunHistoryItem, RunResponse, StartRunPayload, UserPreferences } from "@/types/api";
+import {
+  clearApiCredentials,
+  hasCompleteBrowserCredentials,
+  isKeysPromptDismissed,
+  loadApiCredentials,
+  saveApiCredentials,
+  setKeysPromptDismissed,
+} from "@/lib/credentials";
+import type {
+  ApiCredentials,
+  HealthResponse,
+  RunHistoryItem,
+  RunResponse,
+  StartRunPayload,
+  UserPreferences,
+} from "@/types/api";
 
 interface WorkspaceContextValue {
   userId: string;
@@ -17,6 +32,13 @@ interface WorkspaceContextValue {
   loadRunThread: (threadId: string) => Promise<RunResponse | null>;
   newScanOpen: boolean;
   setNewScanOpen: (open: boolean) => void;
+  apiCredentials: ApiCredentials;
+  hasConfiguredKeys: boolean;
+  apiKeysModalOpen: boolean;
+  setApiKeysModalOpen: (open: boolean) => void;
+  saveBrowserKeys: (creds: ApiCredentials) => void;
+  clearBrowserKeys: () => void;
+  dismissKeysPrompt: () => void;
   preferences: UserPreferences;
   runs: RunHistoryItem[];
   runsLoading: boolean;
@@ -34,6 +56,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [runError, setRunError] = useState<string | null>(null);
   const [newScanOpen, setNewScanOpen] = useState(false);
   const [autoLoaded, setAutoLoaded] = useState(false);
+  const [apiCredentials, setApiCredentials] = useState<ApiCredentials>(() => loadApiCredentials());
+  const [apiKeysModalOpen, setApiKeysModalOpen] = useState(false);
+  const [initialPromptChecked, setInitialPromptChecked] = useState(false);
 
   const setUserId = useCallback((nextId: string) => {
     const clean = nextId.trim() || "default";
@@ -62,6 +87,33 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     queryFn: () => api.listRuns(userId, 40),
     staleTime: 10_000,
   });
+
+  // Automatically ask new visitors for their API keys once health status is fetched
+  useEffect(() => {
+    if (initialPromptChecked || !healthQuery.data) return;
+    setInitialPromptChecked(true);
+    if (!hasCompleteBrowserCredentials(apiCredentials) && !isKeysPromptDismissed()) {
+      setApiKeysModalOpen(true);
+    }
+  }, [healthQuery.data, initialPromptChecked, apiCredentials]);
+
+  const saveBrowserKeys = useCallback((creds: ApiCredentials) => {
+    const saved = saveApiCredentials(creds);
+    setApiCredentials(saved);
+    setRunError(null);
+  }, []);
+
+  const clearBrowserKeys = useCallback(() => {
+    const empty = clearApiCredentials();
+    setApiCredentials(empty);
+  }, []);
+
+  const dismissKeysPrompt = useCallback(() => {
+    setKeysPromptDismissed(true);
+  }, []);
+
+  const hasConfiguredKeys =
+    hasCompleteBrowserCredentials(apiCredentials) || Boolean(healthQuery.data?.server_keys_configured);
 
   // Restore latest persisted run automatically so Dashboard/Intelligence/Salary show real state on reload
   useEffect(() => {
@@ -93,6 +145,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       } catch (err) {
         const message = err instanceof Error ? err.message : "Failed to start market scan.";
         setRunError(message);
+        if (message.includes("GEMINI_API_KEY") || message.includes("ADZUNA_APP")) {
+          setApiKeysModalOpen(true);
+        }
         return null;
       } finally {
         setIsRunning(false);
@@ -161,6 +216,13 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         loadRunThread,
         newScanOpen,
         setNewScanOpen,
+        apiCredentials,
+        hasConfiguredKeys,
+        apiKeysModalOpen,
+        setApiKeysModalOpen,
+        saveBrowserKeys,
+        clearBrowserKeys,
+        dismissKeysPrompt,
         preferences: prefsQuery.data?.preferences || {},
         runs: runsQuery.data?.runs || [],
         runsLoading: runsQuery.isLoading,

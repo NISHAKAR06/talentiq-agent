@@ -9,10 +9,10 @@ const badgeVariants = cva(
     variants: {
       tone: {
         neutral: "border-line bg-subtle text-ink-secondary",
-        indigo: "border-indigo-200 bg-accent-soft text-accent",
-        emerald: "border-emerald-200 bg-emerald-50 text-emerald-700",
-        amber: "border-amber-200 bg-amber-50 text-amber-800",
-        rose: "border-rose-200 bg-rose-50 text-rose-700",
+        indigo: "border-zinc-900 bg-zinc-900 text-white",
+        emerald: "border-zinc-900 bg-zinc-900 text-white",
+        amber: "border-zinc-300 bg-zinc-100 text-ink",
+        rose: "border-dashed border-zinc-400 bg-white text-ink-secondary",
       },
     },
     defaultVariants: {

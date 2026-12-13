@@ -7,6 +7,7 @@ import {
   CircleDollarSign,
   Download,
   FileText,
+  KeyRound,
   LayoutDashboard,
   Menu,
   Plus,
@@ -19,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ErrorBanner, LoadingPanel } from "@/components/ui/states";
 import { InterruptPanel } from "@/components/workspace/InterruptPanel";
+import { ApiKeysModal } from "@/components/workspace/ApiKeysModal";
 import { NewRunModal } from "@/components/workspace/NewRunModal";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { cn, downloadTextFile } from "@/lib/utils";
@@ -61,7 +63,6 @@ const ROUTE_TITLES: Record<string, string> = {
 export function AppLayout() {
   const { pathname } = useLocation();
   const {
-    userId,
     activeRun,
     isRunning,
     runStatusText,
@@ -70,8 +71,9 @@ export function AppLayout() {
     startNewRun,
     resumeActiveRun,
     setNewScanOpen,
+    hasConfiguredKeys,
+    setApiKeysModalOpen,
     preferences,
-    health,
   } = useWorkspace();
 
   const [quickQuery, setQuickQuery] = useState("");
@@ -93,22 +95,17 @@ export function AppLayout() {
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-sidebar text-slate-300">
-      <div className="flex h-14 items-center justify-between border-b border-slate-800/80 px-4">
+    <div className="flex h-full flex-col bg-sidebar text-zinc-300">
+      <div className="flex h-14 items-center justify-between border-b border-zinc-800 px-4">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-accent text-white">
+          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-white text-ink">
             <BarChart3 className="h-4 w-4" />
           </div>
-          <div>
-            <span className="text-sm font-semibold tracking-tight text-white">TalentIQ</span>
-            <span className="ml-1.5 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-              v0.2
-            </span>
-          </div>
+          <span className="text-sm font-semibold tracking-tight text-white">TalentIQ</span>
         </div>
         <button
           type="button"
-          className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden"
+          className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white lg:hidden"
           onClick={() => setMobileMenuOpen(false)}
           aria-label="Close navigation"
         >
@@ -123,7 +120,7 @@ export function AppLayout() {
             setMobileMenuOpen(false);
             setNewScanOpen(true);
           }}
-          className="flex w-full items-center justify-center gap-2 rounded-md bg-accent px-3 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover"
+          className="flex w-full items-center justify-center gap-2 rounded-md bg-white px-3 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-zinc-200"
         >
           <Plus className="h-4 w-4" />
           New Market Scan
@@ -133,7 +130,7 @@ export function AppLayout() {
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-2" aria-label="Main navigation">
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
-            <div className="mb-1.5 px-2.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">
+            <div className="mb-1.5 px-2.5 text-[10.5px] font-semibold uppercase tracking-wider text-zinc-500">
               {group.label}
             </div>
             <div className="space-y-0.5">
@@ -147,8 +144,8 @@ export function AppLayout() {
                     cn(
                       "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors",
                       isActive
-                        ? "bg-slate-800/90 text-white"
-                        : "text-slate-400 hover:bg-slate-800/50 hover:text-slate-200"
+                        ? "bg-zinc-800 text-white"
+                        : "text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200"
                     )
                   }
                 >
@@ -160,33 +157,13 @@ export function AppLayout() {
           </div>
         ))}
       </nav>
-
-      <div className="border-t border-slate-800/80 p-3 text-xs">
-        <div className="flex items-center justify-between text-slate-400">
-          <span className="flex items-center gap-1.5">
-            <span
-              className={cn(
-                "h-2 w-2 rounded-full",
-                health?.status === "ok" ? "bg-emerald-400" : "bg-amber-400"
-              )}
-            />
-            {health?.status === "ok" ? "API Connected" : "Checking API"}
-          </span>
-          <span className="font-mono text-[11px] text-slate-500">@{userId}</span>
-        </div>
-        {activeRun?.thread_id && (
-          <div className="mt-1.5 truncate font-mono text-[10.5px] text-slate-500">
-            thread: {activeRun.thread_id}
-          </div>
-        )}
-      </div>
     </div>
   );
 
   return (
     <div className="flex min-h-screen bg-canvas text-ink">
       {/* Desktop fixed dark sidebar */}
-      <aside className="hidden w-60 shrink-0 border-r border-slate-800 lg:block">
+      <aside className="hidden w-60 shrink-0 border-r border-zinc-800 lg:block">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
@@ -194,7 +171,7 @@ export function AppLayout() {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-slate-950/50"
+            className="fixed inset-0 bg-black/50"
             onClick={() => setMobileMenuOpen(false)}
           />
           <aside className="relative z-50 h-full w-64">{sidebarContent}</aside>
@@ -280,6 +257,22 @@ export function AppLayout() {
                 </Button>
               </div>
             )}
+
+            <button
+              type="button"
+              onClick={() => setApiKeysModalOpen(true)}
+              aria-label="Configure API Keys"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-white px-2.5 text-xs font-medium text-ink shadow-sm transition-colors hover:bg-subtle"
+            >
+              <KeyRound className="h-3.5 w-3.5 text-ink-muted" />
+              <span className="hidden sm:inline">API Keys</span>
+              <span
+                className={cn(
+                  "h-1.5 w-1.5 rounded-full",
+                  hasConfiguredKeys ? "bg-ink" : "border border-zinc-400 bg-transparent"
+                )}
+              />
+            </button>
           </div>
         </header>
 
@@ -299,6 +292,7 @@ export function AppLayout() {
       </div>
 
       <NewRunModal />
+      <ApiKeysModal />
     </div>
   );
 }

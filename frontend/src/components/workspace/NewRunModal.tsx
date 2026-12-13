@@ -88,7 +88,7 @@ export function NewRunModal() {
                   key={preset}
                   type="button"
                   onClick={() => setRequest(preset)}
-                  className="rounded-full border border-line bg-subtle px-2.5 py-0.5 text-[11px] font-medium text-ink-secondary hover:border-indigo-300 hover:bg-accent-soft hover:text-accent"
+                  className="rounded-full border border-line bg-subtle px-2.5 py-0.5 text-[11px] font-medium text-ink-secondary hover:border-zinc-900 hover:bg-zinc-900 hover:text-white"
                 >
                   {preset}
                 </button>

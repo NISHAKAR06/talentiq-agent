@@ -192,8 +192,16 @@ export interface UserPreferences {
   default_target_postings?: number;
 }
 
+export interface ApiCredentials {
+  gemini_api_key: string;
+  adzuna_app_id: string;
+  adzuna_app_key: string;
+}
+
 export interface HealthResponse {
   status: string;
+  database?: string;
+  server_keys_configured?: boolean;
   supported_countries: string[];
   country_currency: Record<string, string>;
 }

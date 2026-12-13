@@ -95,13 +95,13 @@ export function MarketIntelligencePage() {
                   layout="vertical"
                   margin={{ top: 4, right: 20, left: 20, bottom: 4 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5EDF5" horizontal={false} />
-                  <XAxis type="number" tick={{ fill: "#64748D", fontSize: 12 }} axisLine={false} tickLine={false} allowDecimals={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E4E4E7" horizontal={false} />
+                  <XAxis type="number" tick={{ fill: "#71717A", fontSize: 12 }} axisLine={false} tickLine={false} allowDecimals={false} />
                   <YAxis
                     type="category"
                     dataKey="skill"
                     width={120}
-                    tick={{ fill: "#061B31", fontSize: 12 }}
+                    tick={{ fill: "#09090B", fontSize: 12 }}
                     axisLine={false}
                     tickLine={false}
                   />
@@ -110,9 +110,9 @@ export function MarketIntelligencePage() {
                       `${value} postings (${item?.payload?.share_pct ?? 0}%)`,
                       "Mentions",
                     ]}
-                    contentStyle={{ borderColor: "#E5EDF5", borderRadius: "8px", fontSize: "12px" }}
+                    contentStyle={{ borderColor: "#E4E4E7", borderRadius: "8px", fontSize: "12px" }}
                   />
-                  <Bar dataKey="posting_count" fill="#4F46E5" radius={[0, 4, 4, 0]} maxBarSize={22} />
+                  <Bar dataKey="posting_count" fill="#18181B" radius={[0, 4, 4, 0]} maxBarSize={22} />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -132,11 +132,11 @@ export function MarketIntelligencePage() {
           <CardContent className="h-80">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={funnelData} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E5EDF5" vertical={false} />
-                <XAxis dataKey="stage" tick={{ fill: "#64748D", fontSize: 11.5 }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fill: "#64748D", fontSize: 12 }} axisLine={false} tickLine={false} allowDecimals={false} />
-                <Tooltip contentStyle={{ borderColor: "#E5EDF5", borderRadius: "8px", fontSize: "12px" }} />
-                <Bar dataKey="count" name="Postings" fill="#6366F1" radius={[4, 4, 0, 0]} maxBarSize={44} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E4E4E7" vertical={false} />
+                <XAxis dataKey="stage" tick={{ fill: "#71717A", fontSize: 11.5 }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fill: "#71717A", fontSize: 12 }} axisLine={false} tickLine={false} allowDecimals={false} />
+                <Tooltip contentStyle={{ borderColor: "#E4E4E7", borderRadius: "8px", fontSize: "12px" }} />
+                <Bar dataKey="count" name="Postings" fill="#27272A" radius={[4, 4, 0, 0]} maxBarSize={44} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -193,11 +193,11 @@ export function MarketIntelligencePage() {
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={experienceDistribution} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5EDF5" vertical={false} />
-                  <XAxis dataKey="level" tick={{ fill: "#64748D", fontSize: 11 }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fill: "#64748D", fontSize: 12 }} axisLine={false} tickLine={false} allowDecimals={false} />
-                  <Tooltip contentStyle={{ borderColor: "#E5EDF5", borderRadius: "8px", fontSize: "12px" }} />
-                  <Bar dataKey="count" name="Postings" fill="#0EA5E9" radius={[4, 4, 0, 0]} maxBarSize={42} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E4E4E7" vertical={false} />
+                  <XAxis dataKey="level" tick={{ fill: "#71717A", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fill: "#71717A", fontSize: 12 }} axisLine={false} tickLine={false} allowDecimals={false} />
+                  <Tooltip contentStyle={{ borderColor: "#E4E4E7", borderRadius: "8px", fontSize: "12px" }} />
+                  <Bar dataKey="count" name="Postings" fill="#52525B" radius={[4, 4, 0, 0]} maxBarSize={42} />
                 </BarChart>
               </ResponsiveContainer>
             )}

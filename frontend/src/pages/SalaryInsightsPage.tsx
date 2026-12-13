@@ -44,11 +44,11 @@ export function SalaryInsightsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-white px-4 py-3 text-[13px] shadow-card">
         <div className="flex items-center gap-2.5">
           {sal.sample_size_status === "sufficient" ? (
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <CheckCircle2 className="h-4 w-4 text-ink" />
           ) : sal.sample_size_status === "moderate" ? (
-            <AlertTriangle className="h-4 w-4 text-amber-600" />
+            <AlertTriangle className="h-4 w-4 text-ink-secondary" />
           ) : (
-            <ShieldAlert className="h-4 w-4 text-rose-600" />
+            <ShieldAlert className="h-4 w-4 text-ink" />
           )}
           <div>
             <span className="font-medium text-ink">
@@ -138,16 +138,16 @@ export function SalaryInsightsPage() {
                     <span>Full Min–Max Range</span>
                     <span className="font-medium text-accent">Highlighted: P25–P75 IQR</span>
                   </div>
-                  <div className="relative h-3.5 overflow-hidden rounded-full bg-slate-200">
+                  <div className="relative h-3.5 overflow-hidden rounded-full bg-zinc-200">
                     <div
-                      className="absolute bottom-0 top-0 rounded-full bg-indigo-500/80"
+                      className="absolute bottom-0 top-0 rounded-full bg-zinc-600"
                       style={{
                         left: `${p25Pct}%`,
                         width: `${Math.max(3, p75Pct - p25Pct)}%`,
                       }}
                     />
                     <div
-                      className="absolute -top-0.5 bottom-0 w-1 rounded bg-ink"
+                      className="absolute -top-0.5 bottom-0 w-1 rounded bg-black"
                       style={{ left: `${medPct}%` }}
                       title={`Median: ${formatMoney(sal.median_pay, sal.currency)}`}
                     />
@@ -177,7 +177,7 @@ export function SalaryInsightsPage() {
                 </div>
 
                 {sal.sample_size_status === "insufficient" && (
-                  <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  <p className="rounded-md border border-line-strong bg-subtle px-3 py-2 text-xs text-ink">
                     Thin sample warning: fewer than 5 disclosed salaries were retrieved. Treat percentiles as
                     directional only.
                   </p>
@@ -204,19 +204,19 @@ export function SalaryInsightsPage() {
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={sal.experience_segments} margin={{ top: 8, right: 16, left: 10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5EDF5" vertical={false} />
-                  <XAxis dataKey="level" tick={{ fill: "#64748D", fontSize: 12 }} axisLine={false} tickLine={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E4E4E7" vertical={false} />
+                  <XAxis dataKey="level" tick={{ fill: "#71717A", fontSize: 12 }} axisLine={false} tickLine={false} />
                   <YAxis
-                    tick={{ fill: "#64748D", fontSize: 11.5 }}
+                    tick={{ fill: "#71717A", fontSize: 11.5 }}
                     axisLine={false}
                     tickLine={false}
                     tickFormatter={(v: number) => `${Math.round(v / 1000)}k`}
                   />
                   <Tooltip
                     formatter={(val: number, name: string) => [formatMoney(val, sal.currency), name]}
-                    contentStyle={{ borderColor: "#E5EDF5", borderRadius: "8px", fontSize: "12px" }}
+                    contentStyle={{ borderColor: "#E4E4E7", borderRadius: "8px", fontSize: "12px" }}
                   />
-                  <Bar dataKey="median_pay" name="Median Pay" fill="#4F46E5" radius={[4, 4, 0, 0]} maxBarSize={48} />
+                  <Bar dataKey="median_pay" name="Median Pay" fill="#18181B" radius={[4, 4, 0, 0]} maxBarSize={48} />
                 </BarChart>
               </ResponsiveContainer>
             )}

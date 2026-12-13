@@ -76,7 +76,7 @@ export function DashboardPage() {
               <CardContent className="p-4">
                 <div className="flex items-center justify-between text-xs font-medium text-ink-muted">
                   <span>Relevant Opportunities</span>
-                  <Briefcase className="h-4 w-4 text-emerald-600" />
+                  <Briefcase className="h-4 w-4 text-ink-muted" />
                 </div>
                 <div className="mt-2 text-2xl font-semibold tracking-tight text-ink tabular-nums">
                   {formatCompactNumber(metrics?.relevant_postings_count)}
@@ -92,7 +92,7 @@ export function DashboardPage() {
               <CardContent className="p-4">
                 <div className="flex items-center justify-between text-xs font-medium text-ink-muted">
                   <span>Median Annual Salary</span>
-                  <CircleDollarSign className="h-4 w-4 text-indigo-600" />
+                  <CircleDollarSign className="h-4 w-4 text-ink-muted" />
                 </div>
                 <div className="mt-2 text-2xl font-semibold tracking-tight text-ink tabular-nums">
                   {metrics?.salary.disclosed_count
@@ -110,7 +110,7 @@ export function DashboardPage() {
               <CardContent className="p-4">
                 <div className="flex items-center justify-between text-xs font-medium text-ink-muted">
                   <span>Top Demanded Skill</span>
-                  <Cpu className="h-4 w-4 text-amber-600" />
+                  <Cpu className="h-4 w-4 text-ink-muted" />
                 </div>
                 <div className="mt-2 truncate text-2xl font-semibold tracking-tight text-ink">
                   {topSkill ? topSkill.skill : "None extracted"}
@@ -141,18 +141,18 @@ export function DashboardPage() {
               <CardContent className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={recencyData} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5EDF5" vertical={false} />
-                    <XAxis dataKey="window" tick={{ fill: "#64748D", fontSize: 12 }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fill: "#64748D", fontSize: 12 }} axisLine={false} tickLine={false} allowDecimals={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E4E4E7" vertical={false} />
+                    <XAxis dataKey="window" tick={{ fill: "#71717A", fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fill: "#71717A", fontSize: 12 }} axisLine={false} tickLine={false} allowDecimals={false} />
                     <Tooltip
                       contentStyle={{
                         backgroundColor: "#FFFFFF",
-                        borderColor: "#E5EDF5",
+                        borderColor: "#E4E4E7",
                         borderRadius: "8px",
                         fontSize: "12px",
                       }}
                     />
-                    <Bar dataKey="count" name="Postings" fill="#4F46E5" radius={[4, 4, 0, 0]} maxBarSize={44} />
+                    <Bar dataKey="count" name="Postings" fill="#18181B" radius={[4, 4, 0, 0]} maxBarSize={44} />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>

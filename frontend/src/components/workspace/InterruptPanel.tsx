@@ -57,7 +57,7 @@ export function InterruptPanel({
   };
 
   return (
-    <Card className="border-indigo-200 border-l-4 border-l-accent bg-surface">
+    <Card className="border-zinc-300 border-l-4 border-l-ink bg-surface">
       <CardHeader>
         <div className="flex items-center gap-2.5">
           <PauseCircle className="h-5 w-5 text-accent" />
@@ -158,7 +158,7 @@ export function InterruptPanel({
                   })
                 }
               >
-                <XCircle className="h-3.5 w-3.5 text-rose-600" />
+                <XCircle className="h-3.5 w-3.5 text-ink" />
                 Reject &amp; Cancel Search
               </Button>
             )}

@@ -41,17 +41,17 @@ export function ErrorBanner({
   return (
     <div
       role="alert"
-      className="flex items-start justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-800"
+      className="flex items-start justify-between gap-3 rounded-lg border border-zinc-900 bg-zinc-100 px-4 py-3 text-[13px] text-ink"
     >
       <div className="flex items-start gap-2.5">
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-ink" />
         <span>{message}</span>
       </div>
       {onDismiss && (
         <button
           type="button"
           onClick={onDismiss}
-          className="text-xs font-medium text-rose-700 underline-offset-2 hover:underline"
+          className="text-xs font-medium text-ink underline-offset-2 hover:underline"
         >
           Dismiss
         </button>
@@ -62,8 +62,8 @@ export function ErrorBanner({
 
 export function SuccessBanner({ message }: { message: string }) {
   return (
-    <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[13px] text-emerald-800">
-      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+    <div className="flex items-center gap-2 rounded-lg border border-zinc-300 bg-subtle px-4 py-2.5 text-[13px] text-ink">
+      <CheckCircle2 className="h-4 w-4 shrink-0 text-ink" />
       <span>{message}</span>
     </div>
   );

@@ -1,3 +1,4 @@
+import { getCredentialHeaders } from "@/lib/credentials";
 import type {
   DirectJobSearchResponse,
   HealthResponse,
@@ -15,6 +16,7 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: {
       "Content-Type": "application/json",
+      ...getCredentialHeaders(),
       ...(init?.headers || {}),
     },
   });
