@@ -128,9 +128,10 @@ class TalentIQWebServer:
         self._deduper = PostingDeduplicator()
         self.store = self._workflow.create_store()
         self.checkpointer = self._workflow.create_checkpointer(use_sqlite=True)
+        pg_pool = self._workflow.get_pg_pool()
         workspace_db_path = Path(self._settings.talentiq_db_path).with_name("workspace.db")
-        self.history_store = RunHistoryStore(workspace_db_path)
-        self.saved_jobs_store = SavedJobStore(workspace_db_path)
+        self.history_store = RunHistoryStore(workspace_db_path, pg_pool=pg_pool)
+        self.saved_jobs_store = SavedJobStore(workspace_db_path, pg_pool=pg_pool)
         self.graph = self._workflow.compile(checkpointer=self.checkpointer, store=self.store)
 
         @asynccontextmanager
@@ -260,6 +261,7 @@ class TalentIQWebServer:
         def health_check() -> dict[str, Any]:
             return {
                 "status": "ok",
+                "database": "postgres" if self._settings.has_database_url else "sqlite",
                 "supported_countries": sorted(COUNTRY_CURRENCY.keys()),
                 "country_currency": COUNTRY_CURRENCY,
             }

@@ -6,13 +6,16 @@ import sqlite3
 from pathlib import Path
 
 from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.store.base import BaseStore
+from langgraph.store.postgres import PostgresStore
+from psycopg_pool import ConnectionPool
 
 from talentiq.core.config import LLMGateway, Settings, get_settings
 from talentiq.core.state import TalentIQState
-from talentiq.core.store import PersistentPreferencesStore, open_healthy_sqlite
+from talentiq.core.store import PersistentPreferencesStore, create_pg_pool, open_healthy_sqlite
 from talentiq.formatters.markdown import BriefFormatter
 from talentiq.graph.nodes import (
     AnalyseBatchNode,
@@ -58,26 +61,48 @@ class TalentIQWorkflow:
         self._formatter = formatter or BriefFormatter()
         self._router = router or GraphRouter()
         self._sqlite_conn: sqlite3.Connection | None = None
+        self._pg_pool: ConnectionPool | None = None
+
+    def get_pg_pool(self) -> ConnectionPool | None:
+        """Lazily create and return a shared psycopg ConnectionPool when DATABASE_URL is configured."""
+        if not self._settings.has_database_url:
+            return None
+        if self._pg_pool is None:
+            self._pg_pool = create_pg_pool(self._settings.database_url)
+        return self._pg_pool
 
     def create_checkpointer(self, use_sqlite: bool = True):
-        """Create a thread checkpointer (SqliteSaver by default so pauses survive restarts)."""
+        """Create a thread checkpointer (PostgreSQL when DATABASE_URL is set, else SqliteSaver)."""
+        pg_pool = self.get_pg_pool()
+        if pg_pool is not None:
+            saver = PostgresSaver(pg_pool)
+            saver.setup()
+            return saver
         if not use_sqlite:
             return MemorySaver()
         db_path = Path(self._settings.talentiq_db_path)
         self._sqlite_conn = open_healthy_sqlite(db_path)
         return SqliteSaver(self._sqlite_conn)
 
-    def create_store(self) -> PersistentPreferencesStore:
+    def create_store(self) -> BaseStore:
         """Create the persistent LangGraph Store for cross-run user preferences."""
+        pg_pool = self.get_pg_pool()
+        if pg_pool is not None:
+            pg_store = PostgresStore(pg_pool)
+            pg_store.setup()
+            return pg_store
         db_path = Path(self._settings.talentiq_db_path)
         store_path = db_path.parent / "preferences_store.json"
         return PersistentPreferencesStore(store_path)
 
     def close(self) -> None:
-        """Close any open SQLite checkpointer connection cleanly on shutdown."""
+        """Close any open SQLite or PostgreSQL pool connections cleanly on shutdown."""
         if self._sqlite_conn is not None:
             self._sqlite_conn.close()
             self._sqlite_conn = None
+        if self._pg_pool is not None:
+            self._pg_pool.close()
+            self._pg_pool = None
 
     def compile(self, checkpointer=None, store: BaseStore | None = None):
         """Build and compile the StateGraph with all 13 dedicated node classes."""

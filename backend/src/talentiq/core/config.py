@@ -11,7 +11,7 @@ from typing import Any, TypeVar
 
 from langchain_core.runnables import RunnableLambda
 from langchain_google_genai import ChatGoogleGenerativeAI
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
@@ -88,16 +88,31 @@ class Settings(BaseSettings):
     adzuna_app_key: str = Field(default="", repr=False)
 
     talentiq_db_path: str = "data/talentiq.db"
+    database_url: str = Field(default="", repr=False)
     talentiq_fx_rates: str = ""
     talentiq_log_level: str = "INFO"
     talentiq_log_json: bool = False
     talentiq_cors_origins: str = ""
     talentiq_cors_origin_regex: str = r"^https://[a-zA-Z0-9-]+\.vercel\.app$"
 
+    @field_validator("database_url")
+    @classmethod
+    def _normalize_database_url(cls, value: str) -> str:
+        cleaned = (value or "").strip().strip("'\"")
+        if cleaned.startswith("postgres://"):
+            cleaned = "postgresql://" + cleaned[len("postgres://") :]
+        return cleaned
+
+    @property
+    def has_database_url(self) -> bool:
+        """Return True when a non-placeholder PostgreSQL DATABASE_URL is configured."""
+        cleaned = (self.database_url or "").strip()
+        return not _is_placeholder(cleaned) and cleaned.startswith("postgresql://")
+
     @model_validator(mode="after")
     def _adjust_for_serverless_fs(self) -> "Settings":
         # Vercel serverless deployments mount the app directory read-only; only /tmp is writable.
-        if os.environ.get("VERCEL") and self.talentiq_db_path == "data/talentiq.db":
+        if os.environ.get("VERCEL") and not self.has_database_url and self.talentiq_db_path == "data/talentiq.db":
             self.talentiq_db_path = "/tmp/talentiq_data/talentiq.db"
         return self
 
@@ -117,7 +132,7 @@ class Settings(BaseSettings):
 
     def secret_values(self) -> list[str]:
         """Return active secret strings for log redaction."""
-        vals = [self.gemini_api_key, self.adzuna_app_id, self.adzuna_app_key]
+        vals = [self.gemini_api_key, self.adzuna_app_id, self.adzuna_app_key, self.database_url]
         return [v for v in vals if v and not _is_placeholder(v)]
 
     def require_gemini_api_key(self) -> str:

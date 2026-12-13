@@ -19,6 +19,7 @@ def _build_server(tmp_path: Path) -> TalentIQWebServer:
         adzuna_app_id="test-secret-app-id",
         adzuna_app_key="test-secret-app-key",
         talentiq_db_path=str(tmp_path / "talentiq.db"),
+        database_url="",
     )
     workflow = TalentIQWorkflow(settings=settings)
     return TalentIQWebServer(workflow=workflow, settings=settings)
@@ -155,14 +156,26 @@ def test_vercel_serverless_db_path_and_cors_configuration(tmp_path: Path, monkey
         gemini_api_key="test-key",
         adzuna_app_id="test-id",
         adzuna_app_key="test-key",
+        database_url="",
         talentiq_cors_origins="https://custom-talentiq.example.com/",
     )
     assert vercel_settings.talentiq_db_path == "/tmp/talentiq_data/talentiq.db"
     assert "https://custom-talentiq.example.com" in vercel_settings.cors_allow_origins()
 
+    pg_settings = Settings(
+        gemini_api_key="test-key",
+        adzuna_app_id="test-id",
+        adzuna_app_key="test-key",
+        database_url="'postgres://user:secret_pg_pass@host.neon.tech/neondb?sslmode=require'",
+    )
+    assert pg_settings.has_database_url is True
+    assert pg_settings.database_url == "postgresql://user:secret_pg_pass@host.neon.tech/neondb?sslmode=require"
+    assert pg_settings.database_url in pg_settings.secret_values()
+
     monkeypatch.delenv("VERCEL", raising=False)
     srv = _build_server(tmp_path)
     with TestClient(srv.app) as client:
+        assert client.get("/api/health").json()["database"] == "sqlite"
         preflight = client.options(
             "/api/health",
             headers={
@@ -172,6 +185,45 @@ def test_vercel_serverless_db_path_and_cors_configuration(tmp_path: Path, monkey
         )
         assert preflight.status_code == 200
         assert preflight.headers.get("access-control-allow-origin") == "https://talentiq-ui.vercel.app"
+
+
+def test_postgres_backend_wiring_with_mocked_pool(monkeypatch):
+    from unittest.mock import patch
+
+    from talentiq.core.schemas import RawPosting
+    from talentiq.core.store import RunHistoryStore, SavedJobStore
+
+    mock_conn = MagicMock()
+    mock_conn.execute.return_value = MagicMock(rowcount=1, fetchall=lambda: [], fetchone=lambda: None)
+    mock_pool = MagicMock()
+    mock_pool.connection.return_value.__enter__.return_value = mock_conn
+
+    history = RunHistoryStore(pg_pool=mock_pool)
+    history.record_run(thread_id="t-1", user_id="u1", raw_request="Engineer, TX", status="completed")
+    assert history.list_runs(user_id="u1") == []
+
+    saved = SavedJobStore(pg_pool=mock_pool)
+    saved.save_job(
+        "u1",
+        RawPosting(id="j-1", title="Senior Data Analyst", company="Co", location="Austin", country_code="us"),
+    )
+    assert any("%s" in str(call.args[0]) for call in mock_conn.execute.call_args_list)
+
+    pg_settings = Settings(database_url="postgresql://user:pass@localhost/neondb")
+    wf = TalentIQWorkflow(settings=pg_settings)
+    with (
+        patch("talentiq.graph.workflow.create_pg_pool", return_value=mock_pool),
+        patch("talentiq.graph.workflow.PostgresSaver") as saver_cls,
+        patch("talentiq.graph.workflow.PostgresStore") as store_cls,
+    ):
+        ckpt = wf.create_checkpointer()
+        store = wf.create_store()
+        assert ckpt is saver_cls.return_value
+        assert store is store_cls.return_value
+        saver_cls.return_value.setup.assert_called_once()
+        store_cls.return_value.setup.assert_called_once()
+        wf.close()
+        mock_pool.close.assert_called_once()
 
 
 def test_vercel_api_entrypoint_exports_fastapi_app():

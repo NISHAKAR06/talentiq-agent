@@ -31,5 +31,6 @@ Thumbs.db
 # Frontend build / node packages
 node_modules/
 frontend/dist/
+*.tsbuildinfo
 
 docs/demo_script.md
