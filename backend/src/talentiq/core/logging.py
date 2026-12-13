@@ -16,10 +16,17 @@ class SecretRedactingFilter(logging.Filter):
 
     def __init__(self, secrets: Iterable[str] = ()) -> None:
         super().__init__()
-        self._secrets = [s for s in secrets if s and len(s) >= 4]
+        self._secrets: tuple[str, ...] = tuple(dict.fromkeys(s for s in secrets if s and len(s) >= 4))
 
     def update_secrets(self, secrets: Iterable[str]) -> None:
-        self._secrets = [s for s in secrets if s and len(s) >= 4]
+        self._secrets = tuple(dict.fromkeys(s for s in secrets if s and len(s) >= 4))
+
+    def add_secrets(self, secrets: Iterable[str]) -> None:
+        merged = list(self._secrets)
+        for s in secrets:
+            if s and len(s) >= 4 and s not in merged:
+                merged.append(s)
+        self._secrets = tuple(merged)
 
     def redact(self, text: str) -> str:
         masked = text
@@ -90,4 +97,9 @@ def configure_logging(
             handler.addFilter(_REDACT_FILTER)
 
     return _REDACT_FILTER
+
+
+def register_redacted_secrets(secrets: Iterable[str]) -> None:
+    """Register transient per-request API keys for redaction without reconfiguring handlers."""
+    _REDACT_FILTER.add_secrets(secrets)
 

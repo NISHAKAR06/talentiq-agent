@@ -109,6 +109,15 @@ class Settings(BaseSettings):
         cleaned = (self.database_url or "").strip()
         return not _is_placeholder(cleaned) and cleaned.startswith("postgresql://")
 
+    @property
+    def has_server_keys(self) -> bool:
+        """Return True when server-level Gemini and Adzuna credentials are configured."""
+        return not (
+            _is_placeholder(self.gemini_api_key)
+            or _is_placeholder(self.adzuna_app_id)
+            or _is_placeholder(self.adzuna_app_key)
+        )
+
     @model_validator(mode="after")
     def _adjust_for_serverless_fs(self) -> "Settings":
         # Vercel serverless deployments mount the app directory read-only; only /tmp is writable.

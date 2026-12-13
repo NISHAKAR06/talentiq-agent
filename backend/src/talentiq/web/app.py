@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal, Optional
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -17,7 +18,7 @@ from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from talentiq.core.config import COUNTRY_CURRENCY, Settings, get_settings
-from talentiq.core.logging import configure_logging
+from talentiq.core.logging import configure_logging, register_redacted_secrets
 from talentiq.core.schemas import PostingAnnotation, RawPosting, SavedPosting
 from talentiq.core.store import RunHistoryStore, SavedJobStore
 from talentiq.graph.workflow import TalentIQWorkflow
@@ -186,6 +187,41 @@ class TalentIQWebServer:
             serialized.append(row)
         return serialized
 
+    def _effective_settings(self, request: Request) -> tuple[Settings, bool]:
+        updates: dict[str, str] = {}
+        gemini_hdr = (request.headers.get("x-gemini-api-key") or "").strip()
+        adzuna_id_hdr = (request.headers.get("x-adzuna-app-id") or "").strip()
+        adzuna_key_hdr = (request.headers.get("x-adzuna-app-key") or "").strip()
+        if gemini_hdr:
+            updates["gemini_api_key"] = gemini_hdr
+        if adzuna_id_hdr:
+            updates["adzuna_app_id"] = adzuna_id_hdr
+        if adzuna_key_hdr:
+            updates["adzuna_app_key"] = adzuna_key_hdr
+        if not updates:
+            return self._settings, False
+        register_redacted_secrets(updates.values())
+        return self._settings.model_copy(update=updates), True
+
+    @staticmethod
+    def _ensure_credentials(settings: Settings, require_gemini: bool = True) -> None:
+        try:
+            settings.require_adzuna_credentials()
+            if require_gemini:
+                settings.require_gemini_api_key()
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    def _resolve_graph(self, settings: Settings, has_override: bool):
+        if not has_override:
+            return self.graph
+        req_workflow = TalentIQWorkflow(
+            settings=settings,
+            adzuna_client=AdzunaClient(settings=settings),
+            deduper=self._deduper,
+        )
+        return req_workflow.compile(checkpointer=self.checkpointer, store=self.store)
+
     @classmethod
     def format_graph_response(cls, thread_id: str, result: dict[str, Any]) -> dict[str, Any]:
         interrupts = result.get("__interrupt__")
@@ -250,6 +286,8 @@ class TalentIQWebServer:
         @self.app.get("/")
         def serve_ui():
             dist_index = FRONTEND_DIST_DIR / "index.html"
+            if os.environ.get("VERCEL"):
+                return JSONResponse({"service": "TalentIQ API", "status": "ok", "health": "/api/health"})
             if dist_index.exists():
                 return FileResponse(dist_index)
             static_index = STATIC_DIR / "index.html"
@@ -262,6 +300,7 @@ class TalentIQWebServer:
             return {
                 "status": "ok",
                 "database": "postgres" if self._settings.has_database_url else "sqlite",
+                "server_keys_configured": self._settings.has_server_keys,
                 "supported_countries": sorted(COUNTRY_CURRENCY.keys()),
                 "country_currency": COUNTRY_CURRENCY,
             }
@@ -299,7 +338,10 @@ class TalentIQWebServer:
             return {"runs": self.history_store.list_runs(user_id=clean_uid, limit=limit)}
 
         @self.app.post("/api/runs")
-        def start_run(body: StartRunRequest) -> dict[str, Any]:
+        def start_run(body: StartRunRequest, request: Request) -> dict[str, Any]:
+            eff_settings, has_override = self._effective_settings(request)
+            self._ensure_credentials(eff_settings, require_gemini=True)
+            active_graph = self._resolve_graph(eff_settings, has_override)
             thread_id = f"web-{uuid.uuid4().hex[:12]}"
             config = {"configurable": {"thread_id": thread_id}}
             initial_state = {
@@ -314,7 +356,7 @@ class TalentIQWebServer:
                 "require_plan_approval": body.require_plan_approval,
             }
             try:
-                result = self.graph.invoke(initial_state, config=config)
+                result = active_graph.invoke(initial_state, config=config)
             except Exception:
                 error_id = uuid.uuid4().hex[:8]
                 logger.exception(
@@ -350,11 +392,14 @@ class TalentIQWebServer:
             return self.format_graph_response(thread_id, values)
 
         @self.app.post("/api/runs/{thread_id}/resume")
-        def resume_run(thread_id: str, body: ResumeRunRequest) -> dict[str, Any]:
+        def resume_run(thread_id: str, body: ResumeRunRequest, request: Request) -> dict[str, Any]:
+            eff_settings, has_override = self._effective_settings(request)
+            self._ensure_credentials(eff_settings, require_gemini=True)
+            active_graph = self._resolve_graph(eff_settings, has_override)
             config = {"configurable": {"thread_id": thread_id}}
             existing_meta = self.history_store.get_run(thread_id)
             try:
-                result = self.graph.invoke(Command(resume=body.payload), config=config)
+                result = active_graph.invoke(Command(resume=body.payload), config=config)
             except Exception:
                 error_id = uuid.uuid4().hex[:8]
                 logger.exception(
@@ -374,6 +419,7 @@ class TalentIQWebServer:
 
         @self.app.get("/api/jobs/search")
         def search_jobs_direct(
+            request: Request,
             query: str = Query(min_length=1, max_length=160),
             location: str = Query(default="", max_length=120),
             country: str = Query(default="us", min_length=2, max_length=2),
@@ -381,7 +427,10 @@ class TalentIQWebServer:
             page: int = Query(default=1, ge=1, le=10),
             results_per_page: int = Query(default=25, ge=1, le=50),
         ) -> dict[str, Any]:
-            res = self._adzuna.fetch_postings(
+            eff_settings, has_override = self._effective_settings(request)
+            self._ensure_credentials(eff_settings, require_gemini=False)
+            adzuna_client = AdzunaClient(settings=eff_settings) if has_override else self._adzuna
+            res = adzuna_client.fetch_postings(
                 query=query,
                 location=location,
                 country=country.lower(),
@@ -429,12 +478,13 @@ class TalentIQWebServer:
         def serve_spa_fallback(full_path: str):
             if full_path.startswith("api/") or full_path == "api":
                 raise HTTPException(status_code=404, detail="API endpoint not found.")
-            dist_index = FRONTEND_DIST_DIR / "index.html"
-            if dist_index.exists():
-                return FileResponse(dist_index)
-            static_index = STATIC_DIR / "index.html"
-            if static_index.exists():
-                return FileResponse(static_index)
+            if not os.environ.get("VERCEL"):
+                dist_index = FRONTEND_DIST_DIR / "index.html"
+                if dist_index.exists():
+                    return FileResponse(dist_index)
+                static_index = STATIC_DIR / "index.html"
+                if static_index.exists():
+                    return FileResponse(static_index)
             raise HTTPException(status_code=404, detail="Not found.")
 
 

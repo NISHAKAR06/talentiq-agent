@@ -226,11 +226,47 @@ def test_postgres_backend_wiring_with_mocked_pool(monkeypatch):
         mock_pool.close.assert_called_once()
 
 
+def test_byok_request_headers_and_missing_credentials_handling(tmp_path: Path):
+    from unittest.mock import patch
+
+    no_key_settings = Settings(
+        gemini_api_key="",
+        adzuna_app_id="",
+        adzuna_app_key="",
+        talentiq_db_path=str(tmp_path / "nokey.db"),
+        database_url="",
+    )
+    wf = TalentIQWorkflow(settings=no_key_settings)
+    srv = TalentIQWebServer(workflow=wf, settings=no_key_settings)
+
+    with TestClient(srv.app) as client:
+        health = client.get("/api/health").json()
+        assert health["server_keys_configured"] is False
+
+        # Missing credentials returns 400 so UI can prompt user cleanly
+        no_cred_run = client.post("/api/runs", json={"request": "Data Analyst, Bangalore"})
+        assert no_cred_run.status_code == 400
+
+        # Supplying BYOK headers unblocks /api/jobs/search cleanly with per-request AdzunaClient
+        with patch("talentiq.web.app.AdzunaClient.fetch_postings") as mock_fetch:
+            mock_fetch.return_value = {"status": "ok", "error": None, "total_available": 0, "postings": []}
+            res = client.get(
+                "/api/jobs/search",
+                params={"query": "Data Analyst"},
+                headers={
+                    "X-Adzuna-App-Id": "user-id-1",
+                    "X-Adzuna-App-Key": "user-key-secret-xyz",
+                },
+            )
+            assert res.status_code == 200
+            mock_fetch.assert_called_once()
+
+
 def test_vercel_api_entrypoint_exports_fastapi_app():
     import importlib.util
 
-    entry_path = Path(__file__).resolve().parents[1] / "api" / "index.py"
-    spec = importlib.util.spec_from_file_location("vercel_api_index", entry_path)
+    entry_path = Path(__file__).resolve().parents[1] / "main.py"
+    spec = importlib.util.spec_from_file_location("vercel_main_entry", entry_path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
