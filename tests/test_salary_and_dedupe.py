@@ -114,3 +114,41 @@ def test_skills_counted_once_per_posting_and_merged():
     assert skill_map["PostgreSQL"] == 2
     assert skill_map["Python"] == 1
     assert "AutoCAD" not in skill_map
+
+
+def test_salary_sample_size_validation_and_experience_segmentation():
+    postings = [
+        _posting("1", title="Junior Data Analyst", salary_min=55000, salary_max=65000, currency="USD"),
+        _posting("2", title="Senior Data Analyst", salary_min=135000, salary_max=155000, currency="USD"),
+        _posting("3", title="Lead Data Analyst", salary_min=150000, salary_max=170000, currency="USD"),
+    ]
+    summary, assumptions = SalaryAnalyzer().summarize(postings, target_currency="USD")
+    assert summary.disclosed_count == 3
+    assert summary.sample_size_status == "insufficient"
+    assert any("thin" in a.lower() for a in assumptions)
+    seg_map = {seg.level: seg for seg in summary.experience_segments}
+    assert "Entry / Junior" in seg_map
+    assert seg_map["Entry / Junior"].disclosed_count == 1
+    assert seg_map["Entry / Junior"].median_pay == 60000.0
+    assert seg_map["Entry / Junior"].p25_pay is None
+    assert "Senior / Lead" in seg_map
+    assert seg_map["Senior / Lead"].disclosed_count == 2
+    assert seg_map["Senior / Lead"].median_pay == 152500.0
+
+
+def test_salary_configurable_fx_rates_and_outlier_exclusion():
+    analyzer = SalaryAnalyzer(
+        exchange_rates={"USD": 1.0, "EUR": 0.5},
+        fx_rate_source="env_configured",
+    )
+    postings = [
+        _posting("1", title="Mid-Level Engineer", salary_min=50000, salary_max=50000, currency="EUR"),
+        _posting("2", title="Too Low", salary_min=100, salary_max=100, currency="USD"),  # $208k hourly -> valid
+        _posting("3", title="Extreme Glitch", salary_min=5000000, salary_max=5000000, currency="USD"),
+    ]
+    summary, assumptions = analyzer.summarize(postings, target_currency="USD")
+    assert summary.fx_rate_source == "env_configured"
+    assert summary.disclosed_count == 2
+    assert summary.min_pay == 100000.0
+    assert any("configured fx overrides" in a.lower() for a in assumptions)
+    assert any("outlier" in a.lower() for a in assumptions)

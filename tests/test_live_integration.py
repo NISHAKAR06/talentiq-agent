@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from fastapi.testclient import TestClient
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.types import Command
@@ -23,6 +24,7 @@ def test_fastapi_health_and_ui():
     assert "Client Market Brief Workspace" in ui.text
 
 
+@pytest.mark.live
 def test_live_clear_request_skips_pause(tmp_path):
     store = PersistentPreferencesStore(tmp_path / "prefs.json")
     graph = build_talentiq_graph(checkpointer=MemorySaver(), store=store)
@@ -56,6 +58,7 @@ def test_live_clear_request_skips_pause(tmp_path):
     assert saved.value["preferred_currency"] == "INR"
 
 
+@pytest.mark.live
 def test_live_ambiguous_request_interrupts_and_resumes(tmp_path):
     store = PersistentPreferencesStore(tmp_path / "prefs.json")
     graph = build_talentiq_graph(checkpointer=MemorySaver(), store=store)
@@ -97,6 +100,7 @@ def test_live_ambiguous_request_interrupts_and_resumes(tmp_path):
     assert brief.currency == "USD"
 
 
+@pytest.mark.live
 def test_live_niche_role_triggers_broadening_max_two_retries(tmp_path):
     store = PersistentPreferencesStore(tmp_path / "prefs.json")
     graph = build_talentiq_graph(checkpointer=MemorySaver(), store=store)

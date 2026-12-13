@@ -32,6 +32,9 @@ def test_conditional_edges():
     assert router.route_after_plan({"require_plan_approval": True}) == "approve_plan"
     assert router.route_after_plan({"require_plan_approval": False}) == "fetch_postings"
 
+    assert router.route_after_approve({"plan_approved": True}) == "fetch_postings"
+    assert router.route_after_approve({"plan_approved": False}) == "merge_and_compute"
+
     plan = SearchPlan(
         title_variants=["Data Analyst"],
         location="Bangalore",
