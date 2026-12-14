@@ -16,7 +16,7 @@ export default {
         ink: {
           DEFAULT: "#09090B",
           secondary: "#3F3F46",
-          muted: "#71717A",
+          muted: "#52525B",
         },
         line: {
           DEFAULT: "#E4E4E7",

@@ -120,7 +120,7 @@ export function AppLayout() {
             setMobileMenuOpen(false);
             setNewScanOpen(true);
           }}
-          className="flex w-full items-center justify-center gap-2 rounded-md bg-white px-3 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-zinc-200"
+          className="flex w-full items-center justify-center gap-2 rounded-md bg-white px-3 py-2 text-[13px] font-medium text-ink transition-colors hover:bg-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           <Plus className="h-4 w-4" />
           New Market Scan
@@ -130,7 +130,7 @@ export function AppLayout() {
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-2" aria-label="Main navigation">
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
-            <div className="mb-1.5 px-2.5 text-[10.5px] font-semibold uppercase tracking-wider text-zinc-500">
+            <div className="mb-1.5 px-2.5 text-[10.5px] font-semibold uppercase tracking-wider text-zinc-400">
               {group.label}
             </div>
             <div className="space-y-0.5">
@@ -262,7 +262,7 @@ export function AppLayout() {
               type="button"
               onClick={() => setApiKeysModalOpen(true)}
               aria-label="Configure API Keys"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-white px-2.5 text-xs font-medium text-ink shadow-sm transition-colors hover:bg-subtle"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-white px-2.5 text-xs font-medium text-ink shadow-sm transition-colors hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               <KeyRound className="h-3.5 w-3.5 text-ink-muted" />
               <span className="hidden sm:inline">API Keys</span>

@@ -92,7 +92,7 @@ export function ApiKeysModal() {
         </div>
 
         <form onSubmit={handleSave} className="space-y-4 p-5 pt-3">
-          <p className="text-[12.5px] leading-relaxed text-ink-secondary">
+          <p className="text-sm leading-relaxed text-ink-secondary">
             Enter your Gemini and Adzuna credentials to run live market intelligence. Keys are stored only in your
             browser and sent per-run via HTTPS headers — never saved to the database.
           </p>
